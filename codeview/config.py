@@ -35,7 +35,7 @@ class Account:
     name: str
     hosts: tuple[str, ...]
     groups: tuple[str, ...]
-    # "github" か、Issue を返す拡張のモジュール名
+    # "github"、"none"、または Issue を返す拡張のモジュール名
     issues: str = "github"
     gh_config_dir: Path | None = None
     # `publish --if-changed` がこのアカウントのリポの変化を見る間隔（時間）。None は毎回見る
@@ -155,9 +155,9 @@ def _accounts(data: dict, src: Path, plugins: tuple[str, ...]) -> tuple[Account,
             row, ("name", "hosts", "groups", "issues", "gh_config_dir", "check_every_hours"), where
         )
         issues = _str(row, "issues", where, required=False) or "github"
-        if issues != "github" and issues not in plugins:
+        if issues not in ("github", "none") and issues not in plugins:
             raise ConfigError(
-                f"{where}: 'issues' must be \"github\" or a module in [plugins] modules"
+                f"{where}: 'issues' must be \"github\", \"none\", or a module in [plugins] modules"
             )
         gh_dir = _str(row, "gh_config_dir", where, required=False)
         if gh_dir and issues != "github":

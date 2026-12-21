@@ -110,7 +110,7 @@ def load() -> list[tuple[str, ModuleType]]:
         modules = dict(loaded)
         for account in config.load().accounts:
             source = modules.get(account.issues)
-            if account.issues != "github" and not callable(getattr(source, "issues", None)):
+            if account.issues not in ("github", "none") and not callable(getattr(source, "issues", None)):
                 raise PluginError(
                     f"plugin '{account.issues}' has no issues() for account '{account.name}'"
                 )

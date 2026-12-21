@@ -20,3 +20,11 @@
 | あるリポの Issue の取得に失敗しても、他のリポの Issue は一覧に出る | `test_github_fetch_failure_does_not_stop_build` |
 | Issue の一覧はアカウントごとに分ける | `test_two_accounts_use_their_own_gh_config` |
 | `gh_config_dir` を設定したアカウントのリポは、その config dir で `gh` を呼ぶ | `test_two_accounts_use_their_own_gh_config` |
+
+## `issues = "none"`
+
+| 保証 | 対応テスト |
+|---|---|
+| `issues = "none"` を設定したアカウントでは、`gh` を呼ばない | `test_issues_none_skips_disabled_account`, `test_issues_none_for_all_accounts_omits_issues_section` |
+| `issues = "none"` を設定したアカウントの Issue のページ（`/issues/<アカウント>/`）は作らず、トップと Issue 画面の左メニューにも出さない | `test_issues_none_skips_disabled_account` |
+| すべてのアカウントが `issues = "none"` のときは、`public/issues/` を作らず、トップの左メニューに `issues` の見出しを出さない | `test_issues_none_for_all_accounts_omits_issues_section` |

@@ -90,3 +90,47 @@ def test_two_accounts_use_their_own_gh_config(site):
     calls = dict(site.gh_calls())
     assert calls["alpha"] == "-"
     assert calls["beta"].endswith("/.config/gh-work")
+
+
+def test_issues_none_skips_disabled_account(site):
+    site.write_config(
+        site.config.read_text().replace(
+            'groups = ["own"]\n', 'groups = ["own"]\nissues = "none"\n'
+        )
+    )
+    public, _ = site.build()
+    calls = dict(site.gh_calls())
+    assert "alpha" not in calls
+    assert "beta" in calls
+    assert not (public / "issues" / "me").exists()
+    assert (public / "issues" / "work" / "index.html").is_file()
+    top = (public / "index.html").read_text()
+    assert '<h2 class="dhead">issues</h2>' in top
+    assert "issues/work/index.html" in top
+    assert "issues/me/" not in top
+    work_page = (public / "issues" / "work" / "index.html").read_text()
+    assert "../me/" not in work_page
+
+
+def test_issues_none_for_all_accounts_omits_issues_section(site):
+    text = site.config.read_text()
+    text = text.replace('groups = ["own"]\n', 'groups = ["own"]\nissues = "none"\n')
+    text = text.replace('issues = "github"\n', 'issues = "none"\n')
+    text = re.sub(r'gh_config_dir = .*\n', "", text)
+    site.write_config(text)
+    public, _ = site.build()
+    assert site.gh_calls() == []
+    assert not (public / "issues").exists()
+    top = (public / "index.html").read_text()
+    assert '<h2 class="dhead">issues</h2>' not in top
+    assert "issues/" not in top
+
+
+def test_issues_none_rejects_gh_config_dir(site):
+    site.write_config(
+        site.config.read_text().replace('issues = "github"\n', 'issues = "none"\n')
+    )
+    public, proc = site.build(check=False)
+    assert proc.returncode != 0
+    assert "gh_config_dir" in proc.stderr
+    assert not public.exists()
