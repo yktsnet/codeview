@@ -300,13 +300,14 @@ def listing(
 def index_side(counts, board, extra: str = "", built: int = 0) -> str:
     """トップページの左メニュー。extra は拡張が足す塊で、先頭に置く。built は生成した時刻の epoch 秒。"""
     blocks = [extra] if extra else []
-    rows = "".join(
-        f'<a class="item acct" href="/issues/{account}/">'
-        f'<span class="t">{account}</span>'
-        f'<span class="m">{len(board.issues[account]):,}</span></a>'
-        for account in board.issues
-    )
-    blocks.append(f'<h2 class="dhead">issues</h2>{rows}')
+    if board.issues:
+        rows = "".join(
+            f'<a class="item acct" href="/issues/{account}/">'
+            f'<span class="t">{account}</span>'
+            f'<span class="m">{len(board.issues[account]):,}</span></a>'
+            for account in board.issues
+        )
+        blocks.append(f'<h2 class="dhead">issues</h2>{rows}')
     for group, items in counts.items():
         rows = "".join(
             f'<a class="item" href="/{slug}/">'

@@ -166,17 +166,17 @@ def _resolve_waits(issues: list[Issue]) -> None:
 
 
 def collect(ctx: plugins.Context) -> Board:
-    accounts = ctx.config.accounts
-    issues: dict[str, list[Issue]] = {a.name: [] for a in accounts}
-    failed: dict[str, list[str]] = {a.name: [] for a in accounts}
+    active = [a for a in ctx.config.accounts if a.issues != "none"]
+    issues: dict[str, list[Issue]] = {a.name: [] for a in active}
+    failed: dict[str, list[str]] = {a.name: [] for a in active}
 
-    owned: dict[str, list[plugins.Repo]] = {a.name: [] for a in accounts}
+    owned: dict[str, list[plugins.Repo]] = {a.name: [] for a in active}
     for repo in ctx.repos:
         name = account_of(repo.group, repo.path)
-        if name is not None:
+        if name in owned:
             owned[name].append(repo)
 
-    for account in accounts:
+    for account in active:
         if account.issues != "github":
             issues[account.name].extend(plugins.issues(ctx, account, owned[account.name]))
 
@@ -188,7 +188,7 @@ def collect(ctx: plugins.Context) -> Board:
             return item, None, e
 
     remote = [
-        (a, repo) for a in accounts if a.issues == "github" for repo in owned[a.name]
+        (a, repo) for a in active if a.issues == "github" for repo in owned[a.name]
     ]
     with ThreadPoolExecutor(max_workers=8) as pool:
         for (account, repo), rows, err in pool.map(fetch, remote):
