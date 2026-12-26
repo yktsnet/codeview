@@ -1,10 +1,10 @@
-"""Cloudflare Pages プロジェクト + カスタムドメイン + Access を一度だけ作る。
+"""Create the Cloudflare Pages project, custom domain and Access, once.
 
     codeview cf-setup code.example.net [--project NAME]
 
-Pages は、設定の `[publish]` の remote（GitHub）の配信ブランチを見る。プロジェクト名の
-既定はそのリポ名。日常の配信には使わない（codeview publish の push だけで配信が走る）。
-資格情報の渡し方は codeview/cloudflare.py。
+Pages watches the publish branch of the `[publish]` remote (GitHub) in the config. The project name
+defaults to that repo's name. Not used for daily publishing (a `codeview publish` push alone deploys).
+See codeview/cloudflare.py for how to pass credentials.
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
                         "repo_name": repo,
                         "production_branch": branch,
                         "deployments_enabled": True,
-                        # main には public/ が無く、プレビュービルドが必ず失敗する
+                        # main has no public/, so preview builds always fail
                         "preview_deployment_setting": "none",
                     },
                 },
@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
 
-    # 既存プロジェクトにも適用する（作成時の指定は再実行では通らない）
+    # Apply to an existing project too (creation settings do not take effect on a rerun)
     step(
         "disable preview",
         api(
@@ -109,15 +109,15 @@ def main(argv: list[str] | None = None) -> int:
         api(token, "POST", f"{acc}/pages/projects/{project_name}/domains", {"name": host}),
     )
 
-    # プロジェクト名が空いていないと Cloudflare はサフィックスを足す（`<project>-xxx.pages.dev` のように）。
-    # <project>.pages.dev を決め打ちすると他人のプロジェクトを指す CNAME ができる
+    # If the project name is taken, Cloudflare adds a suffix (like `<project>-xxx.pages.dev`).
+    # Hardcoding <project>.pages.dev would create a CNAME pointing to someone else's project
     project = api(token, "GET", f"{acc}/pages/projects/{project_name}").get("result") or {}
     subdomain = project.get("subdomain")
     if not subdomain:
         sys.exit("error: cannot read the project's subdomain")
     print(f"ok    subdomain {subdomain}")
 
-    # proxied: false だと Access を素通りする
+    # With proxied: false, requests bypass Access
     existing = (
         api(
             token,
@@ -155,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
                 "domain": host,
                 "type": "self_hosted",
                 "session_duration": "24h",
-                # 空配列は「設定済みの IdP をすべて許可」。IdP の id を調べずに済む
+                # An empty array means "allow all configured IdPs", so no IdP id lookup is needed
                 "allowed_idps": [],
                 "auto_redirect_to_identity": False,
             },

@@ -1,4 +1,4 @@
-"""例の拡張 examples/plugins/sessions.py: ccreel の一覧と本文から、セッションのページを書く。"""
+"""Example plugin examples/plugins/sessions.py: write session pages from the ccreel list and transcripts."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ from conftest import ROOT, git
 
 EXAMPLE = ROOT / "examples" / "plugins" / "sessions.py"
 
-# 偽の ccreel。`list` は $FAKE_CCREEL_DIR/list-<config dir の名前>.jsonl（無ければ list.jsonl）を、
-# `show <id>` は <id>.jsonl を返す。受けた引数を calls.log に残す
+# Fake ccreel. `list` returns $FAKE_CCREEL_DIR/list-<config dir name>.jsonl (else list.jsonl) and
+# `show <id>` returns <id>.jsonl. Records the received args in calls.log
 FAKE_CCREEL = """#!/usr/bin/env python3
 import os, sys
 d = os.environ["FAKE_CCREEL_DIR"]
@@ -34,7 +34,8 @@ if not os.path.exists(path):
 sys.stdout.write(open(path).read())
 """
 
-# alpha の Issue を1本返す取り込み元。設定の隣に `closed` というファイルがあれば消化済みとして返さない
+# Issue source returning one alpha Issue. If a file `closed` sits next to the config, it is closed
+# and not returned
 SOURCE = '''
 from pathlib import Path
 
@@ -97,7 +98,7 @@ def ccreel(site, tmp_path: Path) -> Path:
     d = tmp_path / "ccreel"
     d.mkdir()
     (d / "list.jsonl").write_text("".join(json.dumps(s) + "\n" for s in SESSIONS))
-    # beta のセッションは show に失敗させる（本文のファイルを置かない）
+    # Make show fail for the beta session (no transcript file)
     (d / f"{_first()}.jsonl").write_text("".join(json.dumps(t) + "\n" for t in TURNS))
     exe = tmp_path / "bin" / "ccreel"
     exe.write_text(FAKE_CCREEL)
@@ -107,7 +108,8 @@ def ccreel(site, tmp_path: Path) -> Path:
 
 
 def _use_sessions(site, extra: str = "") -> None:
-    """例の拡張と Issue の取り込み元を設定の隣に置き、alpha を持つアカウントの取り込み元にする。"""
+    """Put the example plugin and Issue source next to the config, as the source of the account
+    holding alpha."""
     shutil.copy(EXAMPLE, site.config.parent / "sessions.py")
     (site.config.parent / "issuesrc.py").write_text(SOURCE)
     site.write_config(
@@ -127,7 +129,7 @@ def test_list_and_session_pages(site, ccreel):
     listing = (public / "sessions" / "index.html").read_text()
     assert "最初の作業" in listing and "別の相談" in listing
     assert 'data-repo="alpha"' in listing and 'data-issue="1"' in listing
-    # 新しい順
+    # Newest first
     assert listing.index("最初の作業") < listing.index("別の相談")
     page = _page(public, SESSIONS[0])
     assert "main.py を直したい\n2行目" in page
@@ -143,7 +145,7 @@ def test_reply_markdown_is_safe(site, ccreel):
     public, _ = site.build()
     page = _page(public, SESSIONS[0])
     assert "<strong>直します</strong>" in page
-    # 応答の生の HTML は実行させない
+    # Raw HTML in responses is not executed
     assert "<script>alert(1)</script>" not in page
 
 
@@ -151,17 +153,17 @@ def test_links_to_issue_and_repo(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
     page = _page(public, SESSIONS[0])
-    # Issue 01 は ccreel では 1 と出る。先頭の 0 を無視して結ぶ
+    # Issue 01 appears as 1 in ccreel. Match ignoring leading zeros
     assert 'href="../issues/me/alpha/01.html"' in page
     assert 'href="../alpha/index.html"' in page
-    # Issue の無いセッションには Issue のリンクが出ない
+    # A session without an Issue has no Issue link
     other = _page(public, SESSIONS[1])
     assert "issues/" not in other.split('class="isub"')[1].split("</div>")[0]
     assert 'href="../beta/index.html"' in other
 
 
 def test_unlinked_when_issue_or_repo_is_missing(site, ccreel):
-    # 一覧に無い Issue 番号は文字だけ。走査対象に無いリポはリンクにしない
+    # An Issue number not in the list is plain text. A repo outside the scan is not linked
     rows = [dict(SESSIONS[0], issue="9"), dict(SESSIONS[1], repo="elsewhere", issue="2")]
     (ccreel / "list.jsonl").write_text("".join(json.dumps(s) + "\n" for s in rows))
     _use_sessions(site)
@@ -175,7 +177,7 @@ def test_unlinked_when_issue_or_repo_is_missing(site, ccreel):
 def test_unreadable_session_still_gets_a_page(site, ccreel):
     _use_sessions(site)
     public, proc = site.build()
-    # 読めなかったセッションもページは作り、一覧のリンクを切らさない
+    # An unreadable session still gets a page, so the list link does not break
     assert "Could not read this session" in _page(public, SESSIONS[1])
     assert "Could not read this session" not in _page(public, SESSIONS[0])
     assert f"ccreel show {SESSIONS[1]['id']} failed" in proc.stderr
@@ -197,7 +199,7 @@ def test_passes_config_dir_and_period(site, ccreel):
     first = next(c for c in calls if c.startswith("list "))
     assert "--since 7d" in first
     assert f"--config-dir {site.home}/.claude-x" in first
-    # config dir が1つなら、どこのセッションかは出さない
+    # With one config dir, the origin of a session is not shown
     assert ".claude-x" not in (public / "sessions" / "index.html").read_text()
 
 
@@ -215,7 +217,7 @@ def test_merges_config_dirs(site, ccreel):
     _use_sessions(site, '\n[plugins.sessions]\nconfig_dirs = ["~/.claude", "~/.claude-work"]\n')
     public, _ = site.build()
     listing = (public / "sessions" / "index.html").read_text()
-    # 更新の新しい順に混ぜる
+    # Merged newest update first
     order = [listing.index(t) for t in ("最初の作業", "仕事の相談", "別の相談")]
     assert order == sorted(order)
     assert ".claude-work" in listing
@@ -250,7 +252,7 @@ def test_build_stops_when_every_list_fails(site, ccreel):
     _use_sessions(site, '\n[plugins.sessions]\nconfig_dirs = ["~/.claude", "~/.claude-broken"]\n')
     (ccreel / "list.jsonl").unlink()
     (ccreel / "list-.claude-broken.jsonl").write_text("not json\n")
-    # config dir ごとの理由が出る。1つ目は偽の ccreel の標準エラー、2つ目は JSON の誤り
+    # A reason appears per config dir. The first is the fake ccreel's stderr, the second a JSON error
     _assert_build_stops(site, "~/.claude: no session", "~/.claude-broken: ")
 
 
@@ -306,10 +308,10 @@ def test_fingerprint_moves_only_across_windows(site, ccreel):
         (ccreel / "list.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
         return site.fingerprint()
 
-    # 既定の every_hours は 3。最新の更新が同じ枠（00:00〜03:00）の中なら変わらない
+    # Default every_hours is 3. Unchanged while the latest update stays in the same bucket (00:00-03:00)
     assert at("2026-03-01T00:10:00Z") == at("2026-03-01T02:50:00Z")
     assert at("2026-03-01T02:50:00Z") != at("2026-03-01T03:10:00Z")
-    # 古い方のセッションが動いても、最新を超えなければ変わらない。超えれば最新として拾う
+    # Activity in the older session changes nothing unless it passes the latest; then it counts as latest
     assert at("2026-03-01T01:00:00Z") == at("2026-03-01T01:00:00Z", older="2026-02-20T00:00:00Z")
     assert at("2026-03-01T01:00:00Z") != at("2026-03-01T01:00:00Z", older="2026-03-05T00:00:00Z")
 
@@ -341,7 +343,7 @@ def test_second_build_reuses_unchanged_pages(site, ccreel):
     first = _page(public, SESSIONS[0])
     assert set(_shows(ccreel)) == {SESSIONS[0]["id"], SESSIONS[1]["id"]}
     public, proc = site.build()
-    # 読めた方は読み直さない。読めなかった方は使い回さず、毎回読み直す
+    # Readable ones are not reread. Unreadable ones are not reused and are reread every time
     assert _shows(ccreel) == [SESSIONS[1]["id"]]
     assert _page(public, SESSIONS[0]) == first
     assert "sessions: 2 pages (1 rebuilt, 1 fetched)" in proc.stderr
@@ -365,7 +367,8 @@ def test_issue_link_follows_issue_state(site, ccreel):
     _use_sessions(site)
     site.build()
     _shows(ccreel)
-    # Issue 01 が消化済みになるとページが消えるので、使い回さずにリンクを外す。セッションは変わらないので ccreel は呼ばない
+    # Once Issue 01 closes its page disappears, so drop the link instead of reusing. Sessions are
+    # unchanged, so no ccreel call
     (site.config.parent / "closed").write_text("")
     public, _ = site.build()
     assert _first() not in _shows(ccreel)
@@ -379,14 +382,14 @@ def test_rebuilt_page_reuses_cached_show(site, ccreel):
     public, _ = site.build()
     first = (public / "sessions" / f"{_first()}.html").read_text()
     _shows(ccreel)
-    # 本体や拡張のコードが変わった回と同じく、ページの鍵だけが合わなくなる
+    # As when package or plugin code changes, only the page keys no longer match
     index_path = _cache(site) / "index.json"
     index = json.loads(index_path.read_text())
     for entry in index.values():
         entry["page"] = "stale"
     index_path.write_text(json.dumps(index))
     public, proc = site.build()
-    # 読めた方は保存した出力から作り直す。読めなかった方は今までどおり読み直す
+    # Readable ones are rebuilt from saved output. Unreadable ones are reread as before
     assert _first() not in _shows(ccreel)
     assert (public / "sessions" / f"{_first()}.html").read_text() == first
     assert "(2 rebuilt, 1 fetched)" in proc.stderr
@@ -420,7 +423,7 @@ def test_links_are_relative_and_resolve(site, ccreel):
     public, _ = site.build()
     pages = list((public / "sessions").glob("*.html"))
     assert len(pages) == 3
-    # 2回目は使い回したページを書き出す。どちらも同じ条件を満たす
+    # The second run writes out reused pages. Both meet the same conditions
     site.build()
     for page in pages:
         here = posixpath.dirname(page.relative_to(public).as_posix())

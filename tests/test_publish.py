@@ -1,5 +1,5 @@
-"""配信のハッシュが走査対象の HEAD で変わり、GitHub の Issue では変わらないことと、
-アカウントごとの間隔で変化を見ることを確かめる。"""
+"""Check that the publish hash changes with scanned HEADs but not with GitHub Issues,
+and that changes are checked at per-account intervals."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def test_fingerprint_ignores_github_issue_update(site):
     before = site.fingerprint()
     site.set_gh("beta", [gh_row(7, "beta の問い", "2026-03-01T00:00:00Z")])
     assert site.fingerprint() == before
-    # ハッシュを取るだけでは GitHub に問い合わせない
+    # Taking the hash alone does not query GitHub
     assert site.gh_calls() == []
 
 
@@ -88,20 +88,20 @@ def test_publish_checks_account_at_its_interval(site, tmp_path):
     site.run("-m", "codeview", "publish", "--if-changed")
     first = git(remote, "rev-parse", "deploy")
 
-    # 間隔の経っていないアカウントのコミットでは配信しない
+    # A commit in an account whose interval has not elapsed does not publish
     commit(site.home / "work" / "beta", {"new.py": "n = 1\n"})
     proc = site.run("-m", "codeview", "publish", "--if-changed")
     assert "skipped" in proc.stdout
     assert git(remote, "rev-parse", "deploy") == first
 
-    # 間隔の無いアカウントのコミットは、すぐ配信する
+    # A commit in an account without an interval publishes at once
     commit(site.home / "own" / "alpha", {"new.py": "n = 1\n"})
     proc = site.run("-m", "codeview", "publish", "--if-changed")
     assert "pushed" in proc.stdout
     second = git(remote, "rev-parse", "deploy")
     assert second != first
 
-    # 間隔が経てば、そのアカウントのコミットで配信する。起動のずれの分は早めに見る
+    # Once the interval elapses, that account's commit publishes. Checked early by the start-time drift
     commit(site.home / "work" / "beta", {"more.py": "m = 1\n"})
     path = _state(site, tmp_path)
     state = json.loads(path.read_text())
@@ -124,7 +124,7 @@ def test_publish_check_allows_five_minutes_of_startup_drift(site, tmp_path):
     commit(site.home / "work" / "beta", {"new.py": "n = 1\n"})
     path = _state(site, tmp_path)
 
-    # 間隔より5分を超えて短ければ、まだ見ない
+    # More than 5 minutes short of the interval: not checked yet
     state = json.loads(path.read_text())
     state["accounts"]["work"]["checked"] = int(time.time()) - 2 * 3600 + 5 * 60 + 30
     path.write_text(json.dumps(state))
@@ -132,7 +132,7 @@ def test_publish_check_allows_five_minutes_of_startup_drift(site, tmp_path):
     assert "skipped" in proc.stdout
     assert git(remote, "rev-parse", "deploy") == first
 
-    # 間隔より5分以内の短さなら見る
+    # Within 5 minutes short of the interval: checked
     state = json.loads(path.read_text())
     state["accounts"]["work"]["checked"] = int(time.time()) - 2 * 3600 + 5 * 60 - 30
     path.write_text(json.dumps(state))
@@ -142,7 +142,7 @@ def test_publish_check_allows_five_minutes_of_startup_drift(site, tmp_path):
 
 
 def test_publish_if_changed_republishes_over_old_state(site, tmp_path):
-    # ハッシュだけを書いていた旧形式の状態は、無いものとして配信する
+    # Old-format state holding only the hash is treated as absent, and publishes
     remote = _with_remote(site, tmp_path)
     path = _state(site, tmp_path)
     path.parent.mkdir(parents=True)

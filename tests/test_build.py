@@ -1,4 +1,4 @@
-"""走査・ファイルページ・拡張・設定の誤りを、生成物で確かめる。"""
+"""Check scanning, file pages, plugins and config errors through the generated output."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ def test_scans_children_and_skips(site):
     alpha = public / "alpha"
     assert (alpha / "main.py.html").is_file()
     assert (alpha / "docs" / "guide.md.html").is_file()
-    # exclude_prefixes・skip_exts・未コミットのファイルは出さない
+    # exclude_prefixes, skip_exts and uncommitted files are not emitted
     assert not (alpha / "secrets").exists()
     assert not (alpha / "logo.png.html").exists()
     assert not (alpha / "uncommitted.py.html").exists()
-    # skip_dirs と worktree（.git がファイル）は走査しない
+    # skip_dirs and worktrees (.git is a file) are not scanned
     assert not (public / "old").exists()
     assert not (public / "wt").exists()
     index = (public / "index.html").read_text()
@@ -52,7 +52,7 @@ exclude_prefixes = ["docs/"]
 
 
 def _repo_scan_site(site, extra=REPO_SCAN):
-    # alpha と同じ拡張子・パスのファイルを beta にも置く
+    # Put files with the same extension and path as alpha in beta too
     commit(
         site.home / "own" / "alpha",
         {"README.md": "[g](docs/guide.md) [m](main.py) [l](logo.png)\n"},
@@ -73,16 +73,16 @@ def test_repo_scan_adds_to_global_for_that_repo_only(site):
     _repo_scan_site(site)
     public, _ = site.build()
     alpha, beta = public / "alpha", public / "beta"
-    # リポ単位の除外は、そのリポだけに適用される（拡張子は大小を無視する）
+    # Per-repo exclusions apply only to that repo (extensions are case-insensitive)
     assert not (alpha / "main.py.html").exists()
     assert not (alpha / "docs").exists()
     assert (beta / "main.py.html").is_file()
     assert (beta / "docs" / "guide.md.html").is_file()
-    # 全体の除外は足したあとも残る
+    # Global exclusions remain after the additions
     assert not (alpha / "logo.png.html").exists()
     assert not (beta / "logo.png.html").exists()
     assert (alpha / "README.md.html").is_file()
-    # 除外したファイルは Markdown のリンク先にならない（文字だけ残る）
+    # Excluded files are not Markdown link targets (only the text remains)
     for page in (alpha / "README.md.html", alpha / "index.html"):
         found = _anchors(page)
         assert "g" not in found and "m" not in found and "l" not in found
@@ -138,7 +138,7 @@ def test_readme_on_directory_page(site):
     page = (public / "alpha" / "index.html").read_text()
     assert 'class="readme"' in page
     assert "alpha の説明" in page
-    # README の無いディレクトリは、一覧の先頭のファイルを描く
+    # A directory without a README renders the first file of the listing
     docs = (public / "alpha" / "docs" / "index.html").read_text()
     assert 'class="readme"' in docs
     assert '<a href="guide.md.html">guide.md</a>' in docs
@@ -164,17 +164,17 @@ def test_no_plugins_means_plain_top(site):
 def test_file_page_navigation(site):
     public, _ = site.build()
     page = (public / "alpha" / "main.py.html").read_text()
-    # 行数と言語をヘッダに出す
+    # Line count and language are shown in the header
     assert "1 line · Python · " in page
-    # 本文側のパンくずはトップからたどれる
+    # The body breadcrumb leads from the top page
     assert '<nav class="crumb mcrumb"><a href="../index.html">codeview</a>' in page
     assert 'href="index.html"' in page
-    # 同じディレクトリの前後（左の一覧と同じ、大小を無視した名前順）
+    # Previous/next in the same directory (same case-insensitive name order as the left list)
     assert 'class="next" href="README.md.html"' in page
     assert 'class="prev"' in page and 'class="prev" href' not in page
     readme = (public / "alpha" / "README.md.html").read_text()
     assert 'class="prev" href="main.py.html"' in readme
-    # ディレクトリにファイルが1つなら前後は出さない
+    # A directory with one file has no previous/next
     assert 'class="pager"' not in (public / "alpha" / "docs" / "guide.md.html").read_text()
 
 
@@ -216,18 +216,19 @@ def test_html_file_page_renders_in_sandboxed_iframe(site):
     for name in ("doc.html", "old.htm"):
         page = (out / f"{name}.html").read_text()
         [frame] = _frames(page)
-        # HTMLParser が属性の実体参照を戻すので、元の中身と比べられる
+        # HTMLParser decodes attribute entities, so it can be compared with the original
         assert frame["srcdoc"] == HTML_DOC + HTML_FIT_SCRIPT, name
-        # 中から送られた高さで親が iframe を伸ばす
+        # The parent grows the iframe by the height sent from inside
         assert "codeviewHeight" in HTML_FIT_SCRIPT and "postMessage" in HTML_FIT_SCRIPT
         assert "addEventListener('message'" in page and "codeviewHeight" in page.split("</iframe>", 1)[1]
         tokens = frame["sandbox"].split()
         assert "allow-scripts" in tokens and "allow-same-origin" not in tokens
-        # ソースも JavaScript なしで読める形で同じページにある
+        # The source is on the same page, readable without JavaScript
         assert "<details" in page and 'class="hl"' in page
         assert "3 lines · HTML · " in page
         assert 'id="copy-body"' in page
-        # Copy file はソースの行を写すので、<details> の中の行から行番号を除けば元の中身になる
+        # Copy file copies source lines: removing line numbers from the lines in <details> gives the
+        # original
         src = page.split('<details class="htmlsrc">', 1)[1].split("</details>", 1)[0]
         lines = re.findall(r'<span id="ln-\d+">(.*?)</span>(?=<span id="ln-|</pre>)', src, re.S)
         text = [html.unescape(re.sub(r"<[^>]+>", "", re.sub(r'<span class="linenos">.*?</span>', "", ln))) for ln in lines]
@@ -240,7 +241,7 @@ def test_html_file_page_renders_in_sandboxed_iframe(site):
     assert "<iframe" not in svg_page and 'class="hl"' in svg_page
 
 def _commit_at(repo, files, when):
-    """コミッタの日時を固定してコミットする。"""
+    """Commit with a fixed committer date."""
     for name, body in files.items():
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(body)
@@ -262,18 +263,18 @@ def test_file_header_shows_last_modified_not_in_listing(site):
     _commit_at(alpha, {"docs/guide.md": "# guide 2\n"}, "2025-11-20T12:00:00Z")
     public, _ = site.build()
 
-    # そのパスに触れた最後のコミットの日時。main.py は初回のコミットではなく 2024-03-05 の側
+    # Date of the last commit touching the path. main.py is the 2024-03-05 one, not the initial commit
     main_head = _head_of((public / "alpha" / "main.py.html").read_text())
     assert '<time data-ts="1709640000"' in main_head
     assert "1 line · Python · " in main_head
     guide = (public / "alpha" / "docs" / "guide.md.html").read_text()
     assert '<time data-ts="1763640000"' in _head_of(guide)
-    # 静的に書く文字は日付で、相対時刻ではない（組み立て時の現在時刻に依らない）
+    # The static text is a date, not a relative time (independent of the build-time clock)
     text = re.search(r'<time data-ts="1709640000"[^>]*>([^<]*)</time>', main_head).group(1)
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", text)
     assert "time[data-ts]" in (public / "alpha" / "main.py.html").read_text()
 
-    # 左の一覧とディレクトリのページには日付を出さない
+    # The left list and directory pages show no dates
     for page in (
         public / "alpha" / "main.py.html",
         public / "alpha" / "index.html",
@@ -298,28 +299,28 @@ def test_dir_only_chains_collapse_into_one_row(site):
     )
     public, _ = site.build()
     top = (public / "alpha" / "index.html").read_text()
-    # a は中身がディレクトリ1つだけの連なりなので、ファイルのあるところまで1行にする
+    # a is a chain of single directories, so it is one row down to where the files are
     assert (
         '<a class="item dir" href="a/b/c/index.html"><span class="t">a/b/c</span>'
         '<span class="m">1</span></a>'
     ) in top
-    # ファイルを持つ p はまとめない。途中で止まる連なりも、止まるところまで
+    # p holds files, so it is not collapsed. A chain that stops partway collapses only up to there
     assert '<a class="item dir" href="p/index.html"><span class="t">p</span><span class="m">2</span></a>' in top
     assert '<a class="item dir" href="m/n/index.html"><span class="t">m/n</span><span class="m">2</span></a>' in top
     assert '<span class="t">a</span>' not in top and '<span class="t">b</span>' not in top
-    # ディレクトリが先、名前の大小を無視した並び
+    # Directories first, names ordered case-insensitively
     names = re.findall(r'<a class="item (?:dir|file)[^"]*" href="[^"]*"><span class="t">([^<]*)', top)
     assert names[:4] == ["a/b/c", "docs", "m/n", "p"]
     assert names[4:] == ["main.py", "README.md", "uncommitted.py"]
 
-    # まとめた途中のディレクトリのページも書く。そこでは続きが1行になる
+    # Pages of the collapsed intermediate directories are written too; there the rest is one row
     a = (public / "alpha" / "a" / "index.html").read_text()
     assert '<a class="item dir" href="b/c/index.html"><span class="t">b/c</span>' in a
     assert (public / "alpha" / "a" / "b" / "index.html").is_file()
     assert (public / "alpha" / "a" / "b" / "c" / "index.html").is_file()
     p = (public / "alpha" / "p" / "index.html").read_text()
     assert '<a class="item dir" href="r/index.html"><span class="t">r</span>' in p
-    # パンくずは途中のディレクトリへリンクする
+    # The breadcrumb links to intermediate directories
     page = (public / "alpha" / "a" / "b" / "c" / "x.txt.html").read_text()
     assert '<a href="../../index.html">a</a>' in page and '<a href="../index.html">b</a>' in page
     _assert_relative_and_resolvable(public)
@@ -332,7 +333,7 @@ def test_long_markdown_gets_toc(site):
     page = (public / "alpha" / "docs" / "long.md.html").read_text()
     assert '<details class="toc">' in page
     assert 'href="#節0"' in page and 'id="節0"' in page
-    # 見出しの少ない文書には付けない
+    # Documents with few headings get none
     assert 'class="toc"' not in (public / "alpha" / "docs" / "guide.md.html").read_text()
 
 
@@ -394,7 +395,7 @@ class _Links(HTMLParser):
 
 _EXTERNAL = ("http:", "https:", "mailto:", "#", "//")
 
-# 拡張が home() / side() で返すリンク。本体のページを通るので相対パスに直る
+# Links returned by the plugin's home() / side(). They pass through the package page, so become relative
 HOMESRC = '''
 def home(ctx):
     return '<a class="x" href="/alpha/">home link</a><script>var a = 1 < 2;</script>'
@@ -426,18 +427,18 @@ def test_links_are_relative_and_resolve(site):
         site.home / "own" / "alpha",
         {
             "docs/code.md": "コード `<a href=\"/x\">` の例\n\n[top](/) [dir](/docs/) [ext](https://example.com/)\n",
-            # まとめた行（a/b/c）と、ヘッダの日付を含む
+            # Includes a collapsed row (a/b/c) and the header date
             "a/b/c/x.txt": "x\n",
         },
     )
     public, _ = site.build()
     assert _assert_relative_and_resolvable(public) > 50
     page = (public / "alpha" / "docs" / "code.md.html").read_text()
-    # エスケープ済みのコードは書き換えない
+    # Escaped code is not rewritten
     assert "&lt;a href=" in page and "/x" in page
     assert 'href="../../index.html"' in page and 'href="index.html"' in page
     assert 'href="https://example.com/"' in page
-    # CSS は深さに応じた相対パス
+    # CSS is a relative path matching the depth
     assert re.search(r'<link rel=stylesheet href="\.\./\.\./style\.[0-9a-f]+\.css">', page)
     assert re.search(r'<link rel=stylesheet href="style\.[0-9a-f]+\.css">', (public / "index.html").read_text())
 
@@ -449,12 +450,12 @@ def test_extension_home_and_side_links_are_relative(site):
     index = (public / "index.html").read_text()
     assert 'class="x" href="alpha/index.html"' in index
     assert 'class="y" href="beta/docs/index.html"' in index
-    # script の本文は書き換えない
+    # Script bodies are not rewritten
     assert "var a = 1 < 2;" in index
 
 
 class _Anchors(HTMLParser):
-    """本文の `<a>` を（文字, href）で集める。"""
+    """Collect body `<a>` as (text, href)."""
 
     def __init__(self):
         super().__init__()
@@ -481,7 +482,7 @@ def _anchors(page_path):
 
 
 def _target(page_path, href):
-    """href をページの位置から解決した先（`#` 以降は除く）。"""
+    """Where href resolves from the page location (without `#` onward)."""
     return (page_path.parent / unquote(href.split("#")[0])).resolve()
 
 
@@ -518,15 +519,15 @@ def test_markdown_links_point_to_generated_pages(site):
             assert _target(page_path, found[name]) == docs_index
         assert _target(page_path, found["root"]) == guide
         assert _target(page_path, found["top"]) == (out / "index.html").resolve()
-        # %エンコードは戻して突き合わせ、query は落とす
+        # Compare after undoing % encoding, and drop the query
         assert _target(page_path, found["enc"]) == guide and "?" not in found["enc"]
-        # ページの無い先は、リンクにせず文字だけ残す
+        # A target without a page is not linked; only the text remains
         text = page_path.read_text()
         for name in ("missing", "skipped", "outside"):
             assert name not in found and name in text
         assert found["ext"] == "https://example.com/"
         assert found["hash"] == "#見出し"
-    # 基準は .md の位置。docs/ の中から親のファイルを指せる
+    # The base is the .md location. A parent file can be named from inside docs/
     page_path = out / "docs" / "guide.md.html"
     found = _anchors(page_path)
     assert _target(page_path, found["up"]) == (out / "README.md.html").resolve()
@@ -535,7 +536,7 @@ def test_markdown_links_point_to_generated_pages(site):
 
 
 def test_markdown_links_resolve_from_md_location_in_subdirectory(site):
-    # サブディレクトリの README は、ファイルページと docs/index.html に埋め込まれた形で同じ先を指す
+    # A subdirectory README points to the same targets on its file page and embedded in docs/index.html
     commit(
         site.home / "own" / "alpha",
         {
@@ -554,7 +555,7 @@ def test_markdown_links_resolve_from_md_location_in_subdirectory(site):
         assert _target(page_path, found["root"]) == (out / "main.py.html").resolve()
         assert _target(page_path, found["up"]) == (out / "README.md.html").resolve()
         assert _target(page_path, found["q"]) == guide and found["q"].endswith("#a")
-        # exclude_prefixes で除外したファイルはページが無いので文字になる
+        # Files excluded by exclude_prefixes have no page, so become text
         assert "sec" not in found and "sec" in page_path.read_text()
     _assert_relative_and_resolvable(public)
 
@@ -581,16 +582,16 @@ def test_github_urls_point_to_generated_pages(site):
         assert found["blob"].endswith("#usage")
         assert _target(page_path, found["tree"]) == (out / "docs" / "index.html").resolve()
         assert _target(page_path, found["repo"]) == (out / "index.html").resolve()
-        # ファイルへのリンクはアカウントをまたいでよい
+        # Links to files may cross accounts
         assert _target(page_path, found["cross"]) == (public / "beta" / "app.py.html").resolve()
         assert _target(page_path, found["issue"]) == (public / "issues" / "me" / "alpha" / "3.html").resolve()
-        # 対応するページが無い・別の ref・別アカウントの Issue は、外部 URL のまま残す
+        # No matching page, another ref, or an Issue of another account: keep the external URL
         for name in ("sha", "gone", "skipped", "closed", "xacct", "pull", "unknown"):
             assert found[name].startswith("https://github.com/"), name
     _assert_relative_and_resolvable(public)
 
 
-# 1x1 の GIF
+# 1x1 GIF
 GIF = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b")
 
 IMAGES_README = """# alpha
@@ -612,7 +613,7 @@ IMAGES_DOCS_README = """# docs
 
 
 class _Imgs(HTMLParser):
-    """本文の `<img>`（alt, src）と、画像の代わりに出した文字を集める。"""
+    """Collect body `<img>` (alt, src) and the text emitted in place of images."""
 
     def __init__(self):
         super().__init__()
@@ -658,7 +659,7 @@ def test_images_are_copied_and_shown(site):
     public, _ = site.build()
     out = public / "alpha"
 
-    # 除外していない 5 MiB 以下（ちょうど 5 MiB を含む）の画像だけをそのままコピーする
+    # Only non-excluded images of 5 MiB or less (including exactly 5 MiB) are copied as is
     assert (out / "edge.webp").stat().st_size == 5 * 1024 * 1024
     assert (out / "img" / "dot.gif").read_bytes() == GIF
     assert (out / "img" / "my pic.gif").read_bytes() == GIF + b"\0"
@@ -666,7 +667,7 @@ def test_images_are_copied_and_shown(site):
     for gone in ("logo.png", "secrets/pic.gif", "big.webp"):
         assert not (out / gone).exists(), gone
 
-    # 画像ファイルのページは <img> で表示する。大きすぎる画像は出さない。svg はコードのまま
+    # An image file page displays it with <img>. Too-large images are not shown. svg stays as code
     page = out / "img" / "dot.gif.html"
     shown = _imgs(page).imgs
     assert _target(page, shown["dot.gif"]) == (out / "img" / "dot.gif").resolve()
@@ -676,7 +677,7 @@ def test_images_are_copied_and_shown(site):
     svg_page = (out / "icon.svg.html").read_text()
     assert 'class="hl"' in svg_page and "<img" not in svg_page
 
-    # 本文の src はページの位置からの相対パスで、コピーした画像を指す
+    # Body src is relative to the page location and points to the copied image
     gif = (out / "img" / "dot.gif").resolve()
     for page in (out / "README.md.html", out / "index.html"):
         found = _imgs(page)
@@ -686,13 +687,13 @@ def test_images_are_copied_and_shown(site):
         assert _target(page, found.imgs["space"]) == (out / "img" / "my pic.gif").resolve()
         assert _target(page, found.imgs["svg"]) == (out / "icon.svg").resolve()
         assert 'width="10"' in page.read_text()
-        # ページの無い画像・リポ外の画像は <img> にせず [alt] の文字にする
+        # Images without a page or outside the repo become [alt] text, not <img>
         assert found.noimg == [
             f"[{n}]"
             for n in ("skipped", "hidden", "big", "missing", "ext", "out", "rawskipped", "rawext")
         ]
         assert "example.com" not in page.read_text()
-    # 基準は .md の位置。ファイルページと埋め込み README で同じ先を指す
+    # The base is the .md location. File page and embedded README point to the same target
     for page in (out / "docs" / "README.md.html", out / "docs" / "index.html"):
         found = _imgs(page)
         for alt in ("up", "rawup", "rawroot"):
@@ -704,7 +705,7 @@ def test_images_are_copied_and_shown(site):
 def test_incremental_build_copies_images_like_full_build(site, tmp_path):
     alpha = site.home / "own" / "alpha"
     _build_incremental(site)
-    # 画像を足すコミットの後は、alpha を作り直す経路を通る
+    # After a commit adding an image, the path that rebuilds alpha is taken
     (alpha / "dot.gif").write_bytes(GIF)
     git(alpha, "add", "-A")
     git(alpha, "commit", "-qm", "image")
@@ -714,7 +715,7 @@ def test_incremental_build_copies_images_like_full_build(site, tmp_path):
     assert (public / "alpha" / "dot.gif").read_bytes() == GIF
     assert _tree(public) == _tree(_full_build_elsewhere(site, tmp_path / "1"))
 
-    # 画像を消すコミットの後は、コピーした画像も残らない
+    # After a commit removing the image, the copy is gone too
     git(alpha, "rm", "-q", "dot.gif")
     commit(alpha, {"README.md": "![dot](dot.gif)\n"})
     public, err = _build_incremental(site)
@@ -755,7 +756,7 @@ def test_incremental_build_skips_when_nothing_changed(site):
     _, err = _build_incremental(site)
     assert "build skipped" in err
     assert page.stat().st_mtime_ns == before
-    # 記録は public/ の外に置く（配信に載せない）
+    # The record is kept outside public/ (not published)
     assert not any(p.name == ".codeview-build.json" for p in public.rglob("*"))
 
 
@@ -768,14 +769,14 @@ def test_incremental_build_matches_full_build(site, tmp_path):
     assert "beta: unchanged" in err and "alpha: 4 files" in err
     assert _tree(public) == _tree(_full_build_elsewhere(site, tmp_path / "1"))
 
-    # beta だけが変わっても、beta の中身を GitHub の URL で指す alpha は作り直す
+    # Even if only beta changes, alpha, which points at beta's contents by GitHub URL, is rebuilt
     (beta / "app.py").unlink()
     commit(beta, {"lib.py": "w = 5\n", "a/b/c/x.txt": "x\n"})
     public, err = _build_incremental(site)
     assert "alpha: unchanged" not in err
     assert _tree(public) == _tree(_full_build_elsewhere(site, tmp_path / "2"))
 
-    # 消えたリポのページは残らない
+    # Pages of a removed repo do not remain
     shutil.rmtree(site.home / "work" / "gamma")
     public, err = _build_incremental(site)
     assert not (public / "gamma").exists()
@@ -794,7 +795,7 @@ def test_index_shows_build_time_only_on_top(site):
 
 
 def test_build_time_ignores_source_date_epoch(site):
-    # nix develop のシェルは SOURCE_DATE_EPOCH に 1980 年の値を入れる
+    # The nix develop shell sets SOURCE_DATE_EPOCH to a 1980 value
     site.env.pop("CODEVIEW_BUILT_AT")
     site.env["SOURCE_DATE_EPOCH"] = "315532800"
     before = int(time.time())
@@ -824,7 +825,7 @@ def test_incremental_build_follows_plugin_fingerprint(site):
     _build_incremental(site)
     _, err = _build_incremental(site)
     assert "build skipped" in err
-    # 拡張のハッシュが変われば、リポのページを使い回したまま拡張のページを書き直す
+    # A changed plugin hash rewrites plugin pages while reusing repo pages
     site.env["FP"] = "2"
     public, err = _build_incremental(site)
     assert "build skipped" not in err and "beta: unchanged" in err

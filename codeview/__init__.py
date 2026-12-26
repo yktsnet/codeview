@@ -1,1 +1,1 @@
-"""codeview — 手元の git リポジトリ群を、自分だけが読む静的なコードブラウザにする。"""
+"""codeview: turn local git repositories into a static code browser that only you read."""

@@ -1,5 +1,5 @@
 {
-  description = "手元の git リポジトリ群と GitHub の Issue を、自分だけが読む静的なコードブラウザにする";
+  description = "Turn local git repositories and GitHub Issues into a static code browser that only you read";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -14,9 +14,9 @@
         src = ./.;
         build-system = [ pkgs.python3Packages.setuptools ];
         dependencies = with pkgs.python3Packages; [ pygments markdown ];
-        # 利用者の PATH の git・gh を優先する（gh を config dir ごとに包んでいる環境がある）
+        # Prefer the user's git and gh on PATH (some environments wrap gh per config dir)
         makeWrapperArgs = [ "--suffix" "PATH" ":" (pkgs.lib.makeBinPath [ pkgs.git pkgs.gh ]) ];
-        # テストは git で見本のリポを作るので、サンドボックスの外（CI と devShell）で回す
+        # Tests create sample repos with git, so run them outside the sandbox (CI and devShell)
         doCheck = false;
       };
     in

@@ -16,17 +16,17 @@ def get_style_href() -> str:
     return STYLE_HREF
 
 
-# <script> は開きタグだけを書き換える。本文の JS には触れない
+# For <script>, rewrite only the opening tag. The JS inside is left alone
 _TAG = re.compile(r"(<script\b[^>]*>)(.*?)(</script>)|(<[a-zA-Z][^>]*>)", re.S)
 _LINK_ATTR = re.compile(r'(\s(?:href|src)=")(/[^"]*)"')
 
 
 def relativize(doc: str, path: str) -> str:
-    """タグ内の `href` / `src` のうち `/` 始まりのものを、`path` のページからの相対パスにする。
+    """Make `href` / `src` in tags that start with `/` relative to the page at `path`.
 
-    `path` はそのページ自身のサイト内パス。`/` で終わる先はディレクトリなので
-    `index.html` まで書く（file:// ではディレクトリを開けない）。`//` 始まりは外部 URL。
-    エスケープ済みのコード（`&lt;a href=...`）は `<` から始まらないので書き換わらない。
+    `path` is that page's own in-site path. A target ending in `/` is a directory, so write it out to
+    `index.html` (file:// cannot open a directory). A leading `//` is an external URL.
+    Escaped code (`&lt;a href=...`) does not start with `<`, so it is not rewritten.
     """
     here = posixpath.dirname(path)
 
@@ -59,7 +59,7 @@ def page(
     readme: bool = False,
     path: str = "",
 ) -> str:
-    """path はこのページ自身のサイト内パス。渡すとリンクを相対パスに直す。"""
+    """path is this page's own in-site path. When given, links are made relative."""
     cls = (
         ' class="detail"' if detail
         else ' class="home"' if home
@@ -82,7 +82,7 @@ def page(
 
 
 def crumb(slug: str, rel_parts: list[str], is_file: bool, home: bool = False) -> str:
-    """home は先頭にトップへのリンクを足し、本文側（スマホ）に置く版にする。"""
+    """home prepends a link to the top page, for the variant placed in the body (phones)."""
     links = ['<a href="/">codeview</a>'] if home else []
     name = slug.split("/")[-1]
     if len(rel_parts) == 0 and not is_file:
@@ -104,10 +104,10 @@ def crumb(slug: str, rel_parts: list[str], is_file: bool, home: bool = False) ->
 def file_head(
     fname: str, size_label: str, abs_path: str, copy_body: bool, issues=(), modified: int = 0
 ) -> str:
-    """ファイル名クリックで絶対パスをコピーできるヘッダ。
+    """Header whose file name copies the absolute path on click.
 
-    コードのページには折り返しの切り替えも置く。JS が無いと押しても何も起きないので、
-    hidden で出しておき FILE_SCRIPT が見せる。
+    Code pages also get a wrap toggle. It does nothing without JS,
+    so it is emitted hidden and FILE_SCRIPT reveals it.
     """
     btn = (
         '<button class="hact" id="wrap" type="button" aria-pressed="true" hidden>'
@@ -133,7 +133,7 @@ def file_head(
 
 
 def pager(prev: tuple[str, str] | None, nxt: tuple[str, str] | None) -> str:
-    """同じディレクトリの前後のファイルへのリンク。どちらも無ければ出さない。"""
+    """Links to the previous and next file in the same directory. Omitted if neither exists."""
     if not prev and not nxt:
         return ""
 
@@ -179,7 +179,7 @@ FILE_SCRIPT = r"""
 
   document.getElementById('copy-path').onclick = () => copy(path, 'Copied path');
 
-  // インライン行番号は本文と同じテキストノードに混ざるので、行ごとに剥がして戻す
+  // Inline line numbers share text nodes with the body, so strip them line by line
   function source() {
     const plain = document.querySelector('pre.plain');
     if (plain) return plain.textContent;
@@ -198,7 +198,7 @@ FILE_SCRIPT = r"""
     if (text !== null) copy(text, 'Copied file');
   };
 
-  // replaceState では :target が付け替わらないので、JS があるときは .hit で示す
+  // replaceState does not move :target, so with JS use .hit
   document.body.classList.add('lnjs');
   function mark(n) {
     document.querySelectorAll('.hl .hit').forEach((e) => e.classList.remove('hit'));
@@ -222,7 +222,7 @@ FILE_SCRIPT = r"""
     if (mark(n)) history.replaceState(null, '', '#ln-' + n);
   });
 
-  // iframe を中身の高さまで伸ばし、スクロールを外側の1本にまとめる。届くまでは CSS の 80vh のまま
+  // Grow iframes to their content height so there is one outer scroll. Until it arrives, CSS 80vh
   const frames = [...document.querySelectorAll('iframe.htmlview')];
   if (frames.length) {
     const CAP = 50000;
@@ -231,7 +231,8 @@ FILE_SCRIPT = r"""
       const f = frames.find((x) => x.contentWindow === ev.source);
       const h = ev.data && ev.data.codeviewHeight;
       if (!f || typeof h !== 'number' || !isFinite(h) || h <= 0) return;
-      // 100vh に余白を足した中身は、伸ばすたびに同じ幅だけ伸び返す。同じ伸びが続いたら止める
+      // Content of 100vh plus margin grows by the same amount on each resize. Stop if the same
+      // growth repeats
       const s = state.get(f) || { cur: f.offsetHeight, step: 0, same: 0, frozen: false };
       if (s.frozen) return;
       const step = h - s.cur;
@@ -277,7 +278,7 @@ def listing(
     children: list[tuple[str, str, int]],
     current: str | None = None,
 ) -> str:
-    """children は (表示名, 種別, 件数かサイズ)。表示名の `/` は、まとめたディレクトリの連なり。"""
+    """children is (display name, kind, count or size). `/` in a name is a collapsed directory chain."""
     rows = []
     base = f"/{slug}/" + (f"{parent}/" if parent else "")
     for child, kind, size in sorted(
@@ -298,7 +299,8 @@ def listing(
 
 
 def index_side(counts, board, extra: str = "", built: int = 0) -> str:
-    """トップページの左メニュー。extra は拡張が足す塊で、先頭に置く。built は生成した時刻の epoch 秒。"""
+    """Left menu of the top page. extra is a plugin block placed first. built is the build time in
+    epoch seconds."""
     blocks = [extra] if extra else []
     if board.issues:
         rows = "".join(
@@ -337,9 +339,10 @@ def build_index(
     side_extra: str = "",
     built: int = 0,
 ) -> None:
-    """トップページ。homes は拡張が返した右側の HTML。無ければ案内文だけを出す。
+    """Top page. homes is the right-side HTML returned by plugins. Without it, only the guidance text.
 
-    built は生成した時刻の epoch 秒で、左上に出す。全ページに入れると毎回すべてのページが変わるので、トップだけに置く。
+    built is the build time in epoch seconds, shown top left. On every page it would change all
+    pages each time, so top only.
     """
     from .style import write
     side = index_side(counts, board, side_extra, built)
@@ -356,7 +359,7 @@ def build_index(
             ),
         )
         return
-    # script は main の中ではなく、ほかのページと同じくページ末尾に置く
+    # Put scripts at the end of the page as on other pages, not inside main
     joined = "".join(homes)
     scripts = "".join(_SCRIPT.findall(joined))
     main = _SCRIPT.sub("", joined)
@@ -380,7 +383,7 @@ _SCRIPT = re.compile(r"<script\b.*?</script>", re.S)
 TIME_SCRIPT = r"""
 <script>
 (() => {
-  // 相対時刻は組み立て時の値なので、開いた時点の時刻で言い直す
+  // Relative times date from build time, so restate them as of when the page is opened
   const ago = (ts) => {
     const d = Date.now() / 1000 - ts;
     if (d < 60) return 'just now';
@@ -398,7 +401,7 @@ TIME_SCRIPT = r"""
 
 
 def _ago(ts: int, now: float) -> str:
-    """TIME_SCRIPT と同じ区切りで、組み立て時の相対時刻を返す。"""
+    """Relative time at build time, using the same buckets as TIME_SCRIPT."""
     d = now - ts
     if d < 60:
         return "just now"
@@ -421,7 +424,8 @@ def _time(ts: int, now: float) -> str:
 
 
 def _stamp(ts: int) -> str:
-    """組み立て時の現在時刻に依らない日付。JavaScript があれば TIME_SCRIPT が相対時刻に言い直す。"""
+    """Date independent of the build-time clock. With JavaScript, TIME_SCRIPT restates it as
+    relative time."""
     if not ts:
         return ""
     when = datetime.fromtimestamp(ts)
@@ -457,7 +461,7 @@ def _issue_dir(issue) -> str:
 
 
 def issues_side(board, account: str, repo_dir: str | None = None, current=None) -> str:
-    """Issue の画面の左。アカウントの切り替え → リポ → 選んだリポの Issue。"""
+    """Left of the Issue screen: account switch, then repos, then the Issues of the selected repo."""
     esc = html.escape
     tabs = "".join(
         f'<a{" class=on" if a == account else ""} href="/issues/{a}/">{a}</a>'
@@ -517,7 +521,7 @@ def _list_main(back: str, back_label: str, heading: str, issues, fails=()) -> st
 
 
 def _target_href(issue, path: str, out_root) -> str | None:
-    """`対象:` のパスのうち、生成物にページがあるものだけ飛び先を返す。"""
+    """Return a link target only for `対象:` paths that have a page in the output."""
     path = path.strip("/")
     if not path or ".." in path.split("/"):
         return None
@@ -541,7 +545,7 @@ def _card(author: str, ts: int, verb: str, body_html: str, now: float) -> str:
 def issue_main(
     issue, refs: dict[str, str], out_root, now: float, github=None
 ) -> tuple[str, str]:
-    """Issue ページの右側。本文とコメントのカードを古い順に並べる。"""
+    """Right side of an Issue page: body and comment cards, oldest first."""
     esc = html.escape
     safe = not issue.trusted
     scripts = []
@@ -604,9 +608,9 @@ def issue_main(
 
 
 def issues_pages(board, out_root, github=None) -> None:
-    """アカウントごとの一覧、リポごとの一覧、未消化の Issue ごとのページを書く。
+    """Write the per-account lists, per-repo lists, and a page for each open Issue.
 
-    github（`render.GitHubLinks`）を渡すと、本文の GitHub の URL を対応するページへ向ける。
+    With github (`render.GitHubLinks`), point the body's GitHub URLs at the matching pages.
     """
     from .style import write
     now = time.time()

@@ -1,34 +1,34 @@
-# 構成
+# Structure
 
 ```
 codeview/
-  __main__.py    コマンドの振り分け（build / serve / publish / cf-setup / cf-status）
-  config.py      codeview.toml の読み込みと検証
-  repo.py        走査対象のリポの列挙、HEAD のファイルと blob の読み出し、remote からアカウントを決める
-  issues.py      アカウントごとに未消化の Issue を集める（GitHub は gh、それ以外は拡張）
-  plugins.py     拡張の読み込みと、決まった口での呼び出し
-  render.py      コードのハイライト、Markdown の描画と無害化
-  layout.py      ページの枠・一覧・トップ・Issue のページ
-  style.py       CSS と functions/_middleware.js の中身
-  build.py       生成の本体
-  publish.py     build してから配信ブランチへ push する
-  cloudflare.py  Cloudflare API と資格情報
-  cf_setup.py    Pages プロジェクト・カスタムドメイン・Access を作る
-  cf_status.py   Pages プロジェクトと直近のデプロイを表示する
+  __main__.py    command dispatch (build / serve / publish / cf-setup / cf-status)
+  config.py      loading and validation of codeview.toml
+  repo.py        lists scanned repos, reads HEAD files and blobs, decides the account from the remote
+  issues.py      collects open Issues per account (GitHub via gh, otherwise plugins)
+  plugins.py     plugin loading and calls through fixed hooks
+  render.py      code highlighting, Markdown rendering and sanitizing
+  layout.py      page frame, listings, top page, Issue pages
+  style.py       CSS and the contents of functions/_middleware.js
+  build.py       the generator itself
+  publish.py     build, then push to the publish branch
+  cloudflare.py  Cloudflare API and credentials
+  cf_setup.py    creates the Pages project, custom domain and Access
+  cf_status.py   shows the Pages project and recent deployments
 examples/
   plugins/
-    sessions.py  拡張の実例。ccreel のセッションを一覧と本文のページにする（本体のパッケージには入らない）
+    sessions.py  example plugin. Turns ccreel sessions into list and transcript pages (not part of the package)
 tests/
-  conftest.py    見本のリポ群・設定・偽の gh を作るフィクスチャ
-  test_*.py      build・issues・plugins・publish の外から見た振る舞い
-  test_example_sessions.py  例の拡張 sessions.py の振る舞い。偽の ccreel で確かめる
+  conftest.py    fixtures that create sample repos, config and a fake gh
+  test_*.py      externally observed behavior of build, issues, plugins and publish
+  test_example_sessions.py  behavior of the example plugin sessions.py, checked with a fake ccreel
 ```
 
-## データの流れ
+## Data flow
 
-1. `config.load()` が `CODEVIEW_CONFIG` か作業ディレクトリの `codeview.toml` を読む
-2. `plugins.context()` が `[[roots]]` からリポを列挙し、slug を振る（リポ名が重なるときだけ `group/name`）
-3. `issues.collect()` がアカウントごとに Issue を集め、ファイルから Issue への索引を作る
-4. `build.build_repo()` がリポごとに HEAD のファイルをページにする
-5. `layout.build_index()` と `issues_pages()` がトップと Issue のページを書き、拡張の `build()` が自前のページを足す
-6. `publish` はハッシュ（アカウントごとの走査対象の HEAD・設定のリポの HEAD・本体の版・拡張の `fingerprint()`）を取り、`public/` と `functions/` を一時 index に載せて配信ブランチへ force push する。Cloudflare Pages がそのブランチを配る
+1. `config.load()` reads `CODEVIEW_CONFIG` or `codeview.toml` in the working directory
+2. `plugins.context()` lists repos from `[[roots]]` and assigns slugs (`group/name` only when repo names collide)
+3. `issues.collect()` gathers Issues per account and builds an index from files to Issues
+4. `build.build_repo()` turns each repo's HEAD files into pages
+5. `layout.build_index()` and `issues_pages()` write the top and Issue pages, and plugins' `build()` adds their own pages
+6. `publish` takes a hash (HEADs of scanned repos per account, HEAD of the config repo, package version, plugins' `fingerprint()`), puts `public/` and `functions/` on a temporary index and force pushes to the publish branch. Cloudflare Pages serves that branch

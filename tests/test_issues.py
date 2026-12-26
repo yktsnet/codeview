@@ -1,4 +1,4 @@
-"""GitHub の Issue の一覧・ページと、アカウントごとの取得を生成物で確かめる。"""
+"""Check GitHub Issue lists and pages, and per-account fetching, through the generated output."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def test_github_issue_page_comments_oldest_first(site):
 def test_issue_pages_link_relatively(site):
     public, _ = site.build()
     page = (public / "issues" / "work" / "beta" / "7.html").read_text()
-    # 戻るリンク・左の一覧・CSS は、ページの位置からの相対パスで実在するファイルを指す
+    # Back link, left list and CSS are page-relative paths to existing files
     assert 'id="back" href="index.html"' in page
     assert 'href="../index.html"' in page
     assert 'href="7.html"' in page
@@ -59,7 +59,7 @@ def test_github_urls_in_issue_body_point_to_generated_pages(site):
     targets = {(page_path.parent / link.split("#")[0]).resolve() for link in parser.found}
     assert (public / "beta" / "app.py.html").resolve() in targets
     assert page_path.resolve() in targets
-    # 別アカウントの Issue と、対応するページの無い URL はリンクにしない
+    # Issues of another account and URLs without a matching page are not linked
     assert (public / "issues" / "me" / "alpha" / "3.html").resolve() not in targets
     assert not any("github.com" in link for link in parser.found)
     assert "other account" in page_path.read_text()
@@ -70,7 +70,7 @@ def test_github_raw_html_is_escaped(site):
     page = (public / "issues" / "work" / "beta" / "7.html").read_text()
     assert "<script>alert(1)</script>" not in page
     assert "&lt;script&gt;" in page
-    # 属性の文字は本文として残ってよい。タグとして出ていないことを見る
+    # The attribute text may remain as body text. Check that it is not emitted as a tag
     assert "<img" not in page
     assert "&lt;img src=x" in page
 
