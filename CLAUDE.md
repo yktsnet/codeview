@@ -4,21 +4,21 @@
 @context/structure.md
 @context/domain.md
 
-## フェーズ
+## Phase
 
-Issueドリブン期。
+Issue-driven phase.
 
-## コマンド
+## Commands
 
 ```bash
-nix develop                   # python（pygments・markdown・pytest）・git・gh が入る
+nix develop                   # provides python (pygments, markdown, pytest), git and gh
 nix build                     # ./result/bin/codeview
-codeview build                # 作業ディレクトリの codeview.toml を読み、public/ と functions/ を書く
-codeview build --incremental  # 前回から入力の変わったリポだけを作り直す。変化が無ければ何もしない
-codeview serve                # public/ を手元で配る（Functions は動かない）
+codeview build                # read codeview.toml in the working directory and write public/ and functions/
+codeview build --incremental  # rebuild only repos whose inputs changed since last time. Does nothing if unchanged
+codeview serve                # serve public/ locally (Functions do not run)
 ```
 
-`codeview publish`（配信ブランチへの force push）と `codeview cf-setup`（Cloudflare のリソース作成）は外部に副作用があるので、Agent は実行しない。
+`codeview publish` (force push to the publish branch) and `codeview cf-setup` (creates Cloudflare resources) have external side effects, so Agents do not run them.
 
 ## 検証手段
 

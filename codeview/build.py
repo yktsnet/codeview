@@ -1,6 +1,6 @@
-"""ローカルの git リポジトリ群を静的 HTML のコードブラウザに変換する。
+"""Convert a set of local git repositories into a static HTML code browser.
 
-出力先は環境変数 `CODEVIEW_OUT`、無ければ作業ディレクトリ。その下に public/ と functions/ を書く。
+The output goes to the env var `CODEVIEW_OUT`, or else the working directory: public/ and functions/.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ from codeview.repo import (
 )
 from codeview.style import MIDDLEWARE, build_style, write
 
-# GitHub と同じく、ディレクトリに README があれば一覧の下に描く。Markdown を優先する
+# As on GitHub, render the directory's README below the listing. Markdown is preferred
 README_ORDER = (".md", ".markdown", "", ".txt", ".rst")
 MERMAID_HREF = "/mermaid.js"
 
@@ -94,9 +94,9 @@ def _readme_of(children: dict) -> str | None:
 
 
 def _page_entries(repo: Path, slug: str) -> list[tuple[str, str]]:
-    """ページにする (パス, blob sha)。HEAD のファイルから除外パスと除外拡張子を落とす。
+    """(path, blob sha) to turn into pages: files at HEAD minus excluded paths and extensions.
 
-    除外は全体の `[scan]` に、そのリポの `[scan.repos."<slug>"]` の分を足したもの。
+    The exclusions are the global `[scan]` plus that repo's `[scan.repos."<slug>"]`.
     """
     cfg = config.load()
     extra = cfg.repo_scan.get(slug, config.RepoScan())
@@ -110,10 +110,10 @@ def _page_entries(repo: Path, slug: str) -> list[tuple[str, str]]:
 
 
 def github_links(repos: list[plugins.Repo], board) -> GitHubLinks:
-    """走査対象のうち GitHub にあるリポと、GitHub から取り込んだ Issue の索引を作る。
+    """Index the scanned repos that are on GitHub and the Issues imported from GitHub.
 
-    remote が github.com でなくても（ssh の別名など）、Issue を GitHub から取るアカウントの
-    リポは GitHub にあるとみなす。
+    A repo whose account takes its Issues from GitHub counts as being on GitHub even if its remote
+    is not github.com (an ssh alias, for example).
     """
     accounts = {a.name: a for a in config.load().accounts}
     found: dict[str, GitHubRepo] = {}
@@ -180,7 +180,7 @@ def build_repo(
                 dir_files[full] = dir_files.get(full, 0) + 1
 
     def children_of(parent):
-        """(表示名, 種別, 件数かサイズ)。中身がディレクトリ1つだけの連なりは1行にまとめる。"""
+        """(display name, kind, count or size). A chain of single-directory contents becomes one row."""
         prefix = f"{parent}/" if parent else ""
         rows = []
         for c, (k, s) in tree.get(parent, {}).items():
@@ -201,18 +201,18 @@ def build_repo(
             rows.append((name, k, dir_files[full]))
         return rows
 
-    # 前後のファイルへのリンクは、左の一覧と同じ並び（名前の大小を無視）で決める
+    # Previous/next file links follow the order of the left listing (case-insensitive names)
     siblings: dict[str, list[str]] = {}
     for parent_dir, kids in tree.items():
         siblings[parent_dir] = sorted(
             (c for c, (k, _) in kids.items() if k == "file"), key=str.lower
         )
 
-    # ページになるのは entries に残ったファイルだけ。除外したものは Markdown のリンク先にしない
+    # Only files left in entries become pages. Markdown never links to excluded ones
     file_set = frozenset(path for path, _ in entries)
     dir_set = frozenset(tree)
 
-    # コピーする画像。Markdown の `![]()` / `<img>` の向け先になるのはこれだけ
+    # Images to copy. Only these can be targets of Markdown `![]()` / `<img>`
     images = frozenset(
         path
         for path, sha in entries
@@ -226,7 +226,7 @@ def build_repo(
         return f"/{slug}/" + (f"{parent_dir}/" if parent_dir else "") + f"{child}.html"
 
     def file_body(path: str, data: bytes) -> tuple[str, str, str, list[str], bool]:
-        """(本文, 足すスクリプト, 幅, メタ情報, 本文をコピーできるか)。"""
+        """(body, scripts to add, width, meta info, whether the body can be copied)."""
         fname = path.split("/")[-1]
         extra_script = ""
         copy_body = False
@@ -313,7 +313,7 @@ def build_repo(
             slug, parent, children_of(parent)
         )
         readme = _readme_of(tree.get(parent, {}))
-        # README が無ければ、一覧の先頭のファイルを README の位置に描く
+        # Without a README, render the first file of the listing in the README's place
         top = None if readme else next(iter(siblings.get(parent, [])), None)
         extra_script = ""
         width = "w-md"
@@ -357,7 +357,7 @@ def build_repo(
     return len(entries)
 
 
-# 差分 build の記録。出力先の直下に置き、public/ には入れない（配信に載せない）
+# Incremental build record. It sits directly under the output, outside public/ (not published)
 STATE_NAME = ".codeview-build.json"
 
 
@@ -367,7 +367,8 @@ def _digest(obj) -> str:
 
 
 def _code_digest() -> str:
-    """本体のソースと同梱物のハッシュ。版の番号は開発中に動かないので、中身で見る。"""
+    """Hash of the package source and bundled files. The version stays put during development, so
+    hash contents."""
     root = Path(__file__).resolve().parent
     h = hashlib.sha256()
     for path in sorted(root.rglob("*")):
@@ -400,7 +401,7 @@ def _load_state(path: Path) -> dict | None:
 
 
 def _clear(public: Path, keep: set[str]) -> None:
-    """public/ から、残すリポ（slug）のページ以外を消す。"""
+    """Delete everything in public/ except the pages of the repos (slugs) to keep."""
     if not public.is_dir():
         return
     tops = {slug.split("/")[0] for slug in keep}
@@ -411,7 +412,7 @@ def _clear(public: Path, keep: set[str]) -> None:
             shutil.rmtree(child)
         else:
             child.unlink()
-    # group/name の slug は、同じグループの残さないリポだけを消す
+    # For group/name slugs, delete only the repos of that group that are not kept
     for top in tops:
         for child in (public / top).iterdir():
             if child.is_dir() and f"{top}/{child.name}" not in keep and top not in keep:
@@ -426,7 +427,7 @@ def main(argv: list[str] | None = None) -> None:
         help="rebuild only the repos whose inputs changed since the last incremental build",
     )
     args = parser.parse_args(argv)
-    # 生成を始める前に設定と拡張を読む。誤っていれば public/ にも触れずに止まる
+    # Load config and plugins before generating. If they are wrong, stop without touching public/
     site = Path(os.environ.get("CODEVIEW_OUT") or Path.cwd())
     public = site / "public"
     try:
@@ -438,10 +439,10 @@ def main(argv: list[str] | None = None) -> None:
 
     counts = ctx.counts
     slugged = ctx.repos
-    # ファイルページに Issue へのリンクを差し込むので、ページを書く前に全リポ分を集める
+    # File pages link to Issues, so collect them for all repos before writing any page
     board = collect(ctx)
     github = github_links(slugged, board)
-    # 外したリポの設定が残っていても build は止めない
+    # Settings left over for a removed repo do not stop the build
     known = {slug for _, _, slug in slugged}
     for slug in config.load().repo_scan:
         if slug not in known:
@@ -450,25 +451,26 @@ def main(argv: list[str] | None = None) -> None:
         for name in failed:
             print(f"  issues/{account}: fetch failed: {name}", file=sys.stderr)
 
-    # リポのページの入力は、そのリポの HEAD・属するアカウント・そのリポを対象に挙げた Issue・
-    # 本体と設定、それに Markdown が GitHub の URL を含むなら GitHub の索引（他のリポの中身）
+    # A repo page's inputs are: its HEAD, its account, the Issues that target it, the package and config,
+    # and, if its Markdown contains GitHub URLs, the GitHub index (other repos' contents)
     state = {
         "global": _digest([_code_digest(), config.load().source.read_text(), extra_css]),
         "github": _github_digest(github),
         "board": _issues_digest(i for rows in board.issues.values() for i in rows),
         "failed": board.failed,
-        # 拡張のページはリポのページと別に毎回書くが、何も変わっていない回は丸ごと飛ばすので、拡張の変化もここで見る
+        # Plugin pages are written apart from repo pages, but an unchanged run is skipped whole, so
+        # check plugins here too
         "plugins": plugins.fingerprint(ctx),
         "repos": {},
     }
-    # ファイルのページの見出しに出す、対象に挙げた Issue へのリンク
+    # Links to the Issues that target a file, shown in that file page's header
     by_slug: dict[str, list] = {}
     for (slug, path), rows in board.by_file.items():
         by_slug.setdefault(slug, []).extend((path, i.repo, i.ref, i.href) for i in rows)
     for group, repo, slug in slugged:
         state["repos"][slug] = {
             "head": head(repo),
-            # ファイルのページはリポの置き場所を出す
+            # File pages show where the repo lives
             "path": str(repo),
             "account": account_of(group, repo),
             "issues": _digest(sorted(by_slug.get(slug, ()))),
@@ -517,8 +519,8 @@ def main(argv: list[str] | None = None) -> None:
         counts.setdefault(group, []).append((slug, repo.name, n))
         print(f"  {slug}: {n} files", file=sys.stderr)
 
-    # CODEVIEW_BUILT_AT があればそれを使う。テストが --incremental と全体の作り直しの出力を比べるため。
-    # SOURCE_DATE_EPOCH は使わない。nix develop のシェルが 1980 年の値を入れてくる
+    # Use CODEVIEW_BUILT_AT if set, so tests can compare --incremental output with a full rebuild.
+    # SOURCE_DATE_EPOCH is not used: the nix develop shell sets it to a 1980 value
     built = int(os.environ.get("CODEVIEW_BUILT_AT") or time.time())
     build_index(
         counts, public, board, plugins.home(ctx), plugins.side(ctx), built

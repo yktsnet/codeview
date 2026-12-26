@@ -1,4 +1,4 @@
-"""設定の隣に置いた拡張と、アカウントの数・取り込み元の設定を確かめる。"""
+"""Check a plugin placed next to the config, and the number of accounts and source settings."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import re
 import textwrap
 from pathlib import Path
 
-# 本体の外に置く Issue の取り込み元。リポごとに1本返し、2本目は1本目を待つ
+# Issue source outside the package. Returns one Issue per repo; the second waits on the first
 SOURCE = '''
 from codeview.issues import Issue, Wait
 
@@ -48,9 +48,9 @@ def test_issue_source_next_to_config(site):
     assert m and (public / "issues" / "me" / "alpha" / m.group(1)).resolve() == (
         public / "issues" / "me" / "alpha" / "1.html"
     ).resolve()
-    # 一覧に無い先への依存は落とす
+    # Dependencies on targets not in the list are dropped
     assert "#99" not in second
-    # 取り込み元が trusted を立てなければ、本文の HTML はエスケープされる
+    # Unless the source sets trusted, body HTML is escaped
     first = (public / "issues" / "me" / "alpha" / "1.html").read_text()
     assert "<b>raw</b>" not in first
     assert "../issues/me/alpha/1.html" in (public / "alpha" / "main.py.html").read_text()
@@ -106,7 +106,7 @@ def test_gh_config_dir_only_for_github(site):
 
 
 def test_incremental_build_follows_issue_targets(site):
-    # 拡張の Issue の対象が変われば、リポの HEAD が同じでも、そのリポのページを作り直す
+    # If a plugin Issue's targets change, rebuild that repo's pages even with the same HEAD
     (site.config.parent / "extsrc.py").write_text(SOURCE)
     _use_source(site, "extsrc")
     site.run("-m", "codeview", "build", "--incremental")

@@ -1,7 +1,7 @@
-"""issues — 未消化の Issue をアカウントごとに集める。
+"""issues: collect open Issues per account.
 
-取り込み元はアカウントの設定で決まる。`issues = "github"` は各リポの GitHub Issue（open）、
-それ以外は設定に挙げた拡張の `issues()` が返すもの。アカウントをまたぐ参照は作らない。
+The account setting decides the source. `issues = "github"` takes each repo's open GitHub Issues;
+otherwise it is what `issues()` of the named plugin returns. No references across accounts.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ GH_FIELDS = "number,title,labels,updatedAt,body,author,createdAt,comments"
 
 @dataclass
 class Wait:
-    """同じアカウントの未消化の Issue への依存。href は本体が埋める。"""
+    """Dependency on an open Issue of the same account. The package fills in href."""
 
     repo: str
     ref: str
@@ -47,19 +47,19 @@ class Issue:
     kind: str
     state: str
     updated: int
-    # Issue ページの URL。同じアカウントに同名のリポがあれば slug 側で分ける
+    # URL of the Issue page. Repos with the same name in one account are told apart by slug
     href: str = ""
     labels: list[str] = field(default_factory=list)
     author: str = ""
     created: int = 0
     body: str = ""
     comments: list[Comment] = field(default_factory=list)
-    # 本文を Markdown の生の HTML ごと出してよいか。他の人の文章が混ざる取り込み元では False
+    # Whether the body may be emitted with Markdown's raw HTML. False for sources with others' text
     trusted: bool = False
-    # 元の Issue があるファイルのページ（リポの中に台帳がある取り込み元だけ）
+    # Page of the file holding the source Issue (only for sources that keep a ledger in the repo)
     source: str = ""
     waits: list[Wait] = field(default_factory=list)
-    # Issue が対象に挙げたリポ内のパス。そのファイルのページから Issue へリンクする
+    # Paths in the repo that the Issue names as targets. Those files' pages link to the Issue
     targets: list[str] = field(default_factory=list)
 
 
@@ -67,12 +67,12 @@ class Issue:
 class Board:
     issues: dict[str, list[Issue]]
     failed: dict[str, list[str]]
-    # (slug, repo 内のパス) -> その中を対象に挙げた Issue
+    # (slug, path in repo) -> Issues that name something in it as a target
     by_file: dict[tuple[str, str], list[Issue]]
 
 
 def _gh(owner_repo: str, fields: str, config_dir: Path | None) -> list[dict]:
-    # zsh の `gh` 関数は cwd で config dir を振り直すので、バイナリを直接呼んでここで固定する
+    # The zsh `gh` function reassigns the config dir by cwd, so call the binary directly and fix it here
     env = dict(os.environ)
     if config_dir is not None:
         env["GH_CONFIG_DIR"] = str(config_dir)
@@ -146,7 +146,7 @@ def _from_github(account: str, repo: Path, slug: str, rows: list[dict]) -> list[
 
 
 def _assign_hrefs(issues: list[Issue]) -> None:
-    """URL のリポ名は repo.name。同じアカウントに同名のリポがあれば slug で分ける。"""
+    """URLs use repo.name. Repos with the same name in one account are told apart by slug."""
     names = [i.repo for i in {(i.repo, i.slug): i for i in issues}.values()]
     for issue in issues:
         part = issue.repo if names.count(issue.repo) == 1 else issue.slug.replace("/", "--")
@@ -154,7 +154,7 @@ def _assign_hrefs(issues: list[Issue]) -> None:
 
 
 def _resolve_waits(issues: list[Issue]) -> None:
-    """依存先が同じアカウントの一覧に載っているものだけ残し、href を埋める。"""
+    """Keep only dependencies listed in the same account, and fill in href."""
     index = {(i.repo, i.ref): i for i in issues}
     for issue in issues:
         waits = []

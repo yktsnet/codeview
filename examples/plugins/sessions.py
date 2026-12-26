@@ -1,6 +1,6 @@
-"""sessions — Claude Code のセッションを ccreel から読み、一覧と本文のページを足す拡張の例。
+"""sessions: example plugin that reads Claude Code sessions via ccreel and adds list and transcript pages.
 
-使い方: このファイルを `codeview.toml` の隣へ写し、設定に挙げる。
+Usage: copy this file next to `codeview.toml` and list it in the config.
 
     [plugins]
     modules = ["sessions"]
@@ -8,13 +8,15 @@
     [plugins.sessions]
     days = 14
 
-ccreel (https://github.com/yktsnet/ccreel) が要る。`list --json` と `show --json` を外部コマンドとして呼ぶ。
-すべての config dir で `list` が読めなければ（ccreel が無いときを含む）、生成を始める前にエラーで止める。
-設定は `[plugins.sessions]`:
-    ccreel       ccreel のコマンド（既定 "ccreel"）。定期実行の PATH に無いときはパスで渡す
-    config_dirs  読む config dir の列（既定 ["~/.claude"]）
-    days         載せる期間。この日数のうちに更新されたもの（既定 30）
-    every_hours  配信のハッシュを変える間隔（既定 3）
+Requires ccreel (https://github.com/yktsnet/ccreel). `list --json` and `show --json` run as external
+commands.
+If `list` fails for every config dir (including when ccreel is missing), stop with an error before
+generating.
+Settings are in `[plugins.sessions]`:
+    ccreel       ccreel command (default "ccreel"). Give a path if the scheduled run's PATH lacks it
+    config_dirs  config dirs to read (default ["~/.claude"])
+    days         period to include: updated within this many days (default 30)
+    every_hours  interval at which the publish hash changes (default 3)
 """
 
 from __future__ import annotations
@@ -80,7 +82,7 @@ FILTER_SCRIPT = r"""
   const none = document.getElementById('none');
   const day = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const today = day(Date.now());
-  // fzf と同じく、語の文字がこの順に現れれば当たりとする
+  // As in fzf, a hit is when the word's characters appear in this order
   const fuzzy = (hay, needle) => {
     let i = 0;
     for (const c of hay) if (c === needle[i] && ++i === needle.length) return true;
@@ -126,13 +128,13 @@ COPY_SCRIPT = r"""
 </script>
 """
 
-# 本文のページと、その元にした ccreel show の出力を public/ の外に置いて使い回す。本体は生成のたびに public/ を空にする。
-# 時間がかかるのは ccreel を呼ぶところなので、ページを作り直すとき（本体や拡張のコードが変わったときなど）も、
-# セッションが変わっていなければ出力を読み直さない
+# Transcript pages and the ccreel show output behind them are cached outside public/ and reused. The package
+# empties public/ on every build. Calling ccreel is the slow part, so even when pages are remade (package or
+# plugin code changed, etc.), the output is not reread unless the session changed
 CACHE_INDEX = "index.json"
 SHOW_ARGS = ("--json", "--max-chars", "20000", "--max-total", "0")
 
-# 1回の生成のあいだ、side と build と fingerprint で同じ一覧を使う
+# Within one build, side, build and fingerprint share the same list
 _cache: dict[str, list[dict]] = {}
 
 
@@ -168,7 +170,7 @@ def _ts(value: str) -> int:
     return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp())
 
 
-# `list --json` の1行に要る項目。欠けた行は、その config dir の失敗として扱う
+# Fields required in a `list --json` line. A line missing one counts as that config dir's failure
 _LIST_FIELDS = ("id", "repo", "title", "prompts", "started", "updated")
 
 
@@ -190,10 +192,10 @@ def _parse_list(out: str) -> list[dict]:
 
 
 def _sessions(ctx) -> list[dict]:
-    """config dir をまとめた新しい順の一覧。
+    """Newest-first list merged across config dirs.
 
-    一部の config dir で失敗したときは警告して飛ばす。すべてで失敗したとき（ccreel が無いときを含む）は
-    PluginError で止める。定期実行の PATH に ccreel が無いまま、セッションの無いサイトを配信しないため。
+    If some config dirs fail, warn and skip them. If all fail (including when ccreel is missing), stop with
+    PluginError, so a scheduled run without ccreel on PATH does not publish a site with no sessions.
     """
     if "list" in _cache:
         return _cache["list"]
@@ -223,7 +225,7 @@ def _sessions(ctx) -> list[dict]:
 
 
 def _dir_label(ctx, r: dict) -> str | None:
-    """config dir が複数のときだけ、どこのセッションかを示す名前を返す。"""
+    """Name showing where a session comes from, only when there are multiple config dirs."""
     if len(_opts(ctx)["config_dirs"]) < 2:
         return None
     return Path(r["config_dir"]).name
@@ -241,13 +243,15 @@ def _turns(opts: dict, r: dict) -> list[dict] | None:
 
 
 def _time(ts: int) -> str:
-    # 本体の TIME_SCRIPT が開いた時点の相対時刻に書き換える。JS が無ければ日時のまま読める
+    # The package's TIME_SCRIPT rewrites it to relative time at view time. Without JS the date stays
+    # readable
     stamp = f"{datetime.fromtimestamp(ts):%Y-%m-%d %H:%M}"
     return f'<time data-ts="{ts}" title="{stamp}">{stamp}</time>'
 
 
 def _issue_href(public: Path, repo: str, num: str) -> str | None:
-    """取り込み元の拡張が書いた Issue のページ。番号は先頭の 0 を無視して比べる。消化済みならページは無い。"""
+    """Issue page written by the source plugin. Numbers compare ignoring leading zeros. Closed
+    Issues have none."""
     for page in sorted(public.glob(f"issues/*/{repo}/*.html")):
         if page.stem.isdigit() and int(page.stem) == int(num):
             return "/" + page.relative_to(public).as_posix()
@@ -259,8 +263,8 @@ def _repo_slug(ctx, name: str) -> str | None:
 
 
 def css(ctx) -> str:
-    # 本体が最初に呼ぶ口で、ここで上がった ConfigError / PluginError だけが public/ に触れる前の `error:` になる。
-    # 設定の誤りと、一覧が1本も読めないことをここで表に出す
+    # The first hook the package calls: only a ConfigError / PluginError raised here becomes `error:` before
+    # public/ is touched. Surface config errors and a totally unreadable list here
     _sessions(ctx)
     return CSS
 
@@ -287,7 +291,7 @@ def _side(rows: list[dict]) -> str:
         '<a class="item acct" href="/sessions/"><span class="t">All</span>'
         f'<span class="m">{len(rows):,}</span></a>'
     ]
-    # JS が無ければ絞り込まれず全件が出る
+    # Without JS there is no filtering and everything is shown
     items += [
         f'<a class="item dir" href="/sessions/index.html?q=@{esc(repo, quote=True)}">'
         f'<span class="t">{esc(repo)}</span><span class="m">{n:,}</span></a>'
@@ -297,7 +301,7 @@ def _side(rows: list[dict]) -> str:
 
 
 def _page_side() -> str:
-    """本文のページの左。件数を出すと1本増えるたびに全ページが変わり、使い回せなくなる。"""
+    """Left of a transcript page. A count would change every page on each new session, preventing reuse."""
     from codeview.layout import side_head
 
     return (
@@ -407,7 +411,7 @@ def _cache_dir() -> Path:
 
 
 def _code_digest() -> str:
-    """この拡張と本体のソースのハッシュ。どちらかが変われば、作ったページを全部作り直す。"""
+    """Hash of this plugin and the package source. If either changes, remake all generated pages."""
     import codeview
 
     h = hashlib.sha256(Path(__file__).read_bytes())
@@ -423,17 +427,17 @@ def _digest(parts) -> str:
 
 
 def _key(r: dict, deps: dict, style: str, code: str) -> str:
-    """本文のページの中身を決めるものを全部入れる。同じ鍵なら同じページになる。"""
+    """Include everything that determines a transcript page's content. Same key, same page."""
     return _digest([r, deps, style, code])
 
 
 def _data_key(r: dict) -> str:
-    """ccreel show の出力を決めるもの。一覧の行はセッションが更新されると変わる。"""
+    """What determines ccreel show output. The list row changes when the session is updated."""
     return _digest([r, SHOW_ARGS])
 
 
 def _load_index(cache: Path) -> dict[str, dict]:
-    """セッションの ID から {"page": ページの鍵, "data": 出力の鍵} への索引。読めない項目は無いものとして扱う。"""
+    """Index from session ID to {"page": page key, "data": output key}. Unreadable items count as absent."""
     try:
         data = json.loads((cache / CACHE_INDEX).read_text())
     except (OSError, ValueError):
@@ -452,7 +456,8 @@ def _load_turns(cache: Path, sid: str) -> list[dict] | None:
 
 
 def _save_cache(cache: Path, index: dict, keep: set[str]) -> None:
-    """一覧から消えたセッションの分を消し、索引を書き換える。失敗しても生成は止めない。"""
+    """Delete entries of sessions gone from the list and rewrite the index. Failure does not stop
+    the build."""
     try:
         for f in [*cache.glob("*.html"), *cache.glob("*.json")]:
             if f.name != CACHE_INDEX and f.stem not in keep:
@@ -509,7 +514,7 @@ def build(ctx) -> None:
         if not hit and index.get(r["id"], {}).get("data") == dkey:
             turns_of[r["id"]] = _load_turns(cache, r["id"])
     todo = [r for r, *_, hit in plans if not hit and turns_of.get(r["id"]) is None]
-    # 1本ずつ ccreel を起動するので、待ち時間を重ねる
+    # ccreel is launched once per session, so overlap the waiting
     with ThreadPoolExecutor(max_workers=8) as pool:
         turns_of.update(zip((r["id"] for r in todo), pool.map(lambda r: _turns(opts, r), todo)))
 
@@ -537,7 +542,7 @@ def build(ctx) -> None:
             path=path,
         )
         write(ctx.public / path.lstrip("/"), doc)
-        # 読めなかったセッションは使い回さず、次の生成で読み直す
+        # Do not reuse an unreadable session; reread it on the next build
         if turns is not None:
             try:
                 (cache / f"{r['id']}.json").write_text(json.dumps(turns, ensure_ascii=False))
@@ -552,7 +557,7 @@ def build(ctx) -> None:
 
 
 def fingerprint(ctx) -> str:
-    """最新の更新を every_hours ごとの枠に丸める。枠の中で何度話しても配信は増えない。"""
+    """Round the latest update to every_hours buckets. Chatting more within a bucket adds no publish."""
     rows = _sessions(ctx)
     if not rows:
         return "sessions none"
