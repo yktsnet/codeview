@@ -1,7 +1,7 @@
-"""cloudflare — Cloudflare API の呼び出しと資格情報の読み込み。
+"""cloudflare: Cloudflare API calls and credential loading.
 
-資格情報は環境変数 `CF_API_TOKEN` と `CF_ACCOUNT_ID`。無ければ `CF_ENV_FILE` が指す
-dotenv 形式のファイルから読む。日常の配信（codeview publish）は使わず、初回設定と状態確認だけが使う。
+Credentials come from the env vars `CF_API_TOKEN` and `CF_ACCOUNT_ID`, or else from the dotenv file
+that `CF_ENV_FILE` points to. Daily publishing (codeview publish) needs none; only setup and status do.
 """
 
 from __future__ import annotations
@@ -51,12 +51,12 @@ def api(token: str, method: str, path: str, body: dict | None = None) -> dict:
         with urllib.request.urlopen(req) as res:
             return json.load(res)
     except urllib.error.HTTPError as e:
-        # 4xx でも Cloudflare は errors[] を JSON で返すので、本文を読んで返す
+        # Cloudflare returns errors[] as JSON even on 4xx, so read and return the body
         return json.load(e)
 
 
 def github_repo(remote: str, cwd: Path) -> tuple[str, str]:
-    """配信ブランチを push する remote の owner と repo 名。"""
+    """Owner and repo name of the remote that the publish branch is pushed to."""
     url = subprocess.run(
         ["git", "-C", str(cwd), "remote", "get-url", remote],
         capture_output=True,

@@ -45,14 +45,14 @@ body {
   -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
 }
 a { color: inherit; text-decoration: none; }
-/* キーボードで辿ったときだけ枠を出す。.hpath などは all: unset で既定の枠が消えている */
+/* Outline only for keyboard navigation. all: unset removed the default outline on .hpath and others */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 #list :focus-visible { outline-offset: -2px; }
 .meta { color: var(--faint); font-size: .74rem; }
 .empty { color: var(--faint); font-size: .85rem; padding: 3rem 1rem; text-align: center; }
 
 /* ---------- sidebar ---------- */
-/* ヘッダは固定枠として外に出し、sticky を使うのは一覧の中のグループ見出しだけにする */
+/* The header is a fixed frame outside; sticky is used only for group headings inside the list */
 #side {
   flex: 0 0 var(--side); width: var(--side);
   height: 100vh; position: sticky; top: 0;
@@ -80,7 +80,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--accent);
   border-bottom: 1px solid var(--line);
 }
-/* 行が詰まると目が滑るので、GitHub のツリー同様 1 行 36px 前後を確保する */
+/* Tight rows make the eye slip, so keep about 36px per row, like the GitHub tree */
 .item {
   display: flex; align-items: center; gap: .55rem; min-height: 36px;
   padding: .45rem .9rem;
@@ -91,37 +91,37 @@ a { color: inherit; text-decoration: none; }
 .item.on .t { color: var(--accent); }
 .item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item .m { flex: none; color: var(--faint); font-size: .72rem; font-variant-numeric: tabular-nums; }
-/* ディレクトリとファイルを記号で分ける（アイコン画像を足すと読み込みが増える） */
+/* Tell directories from files by symbol (icon images would add requests) */
 .item::before { content: ""; flex: none; width: 15px; height: 12px; }
-/* ディレクトリは太字＋アクセント色、ファイルは通常色。字形だけでなく色でも段を分ける */
+/* Directories are bold in the accent color, files normal. Separate levels by color, not only shape */
 .item.dir { color: var(--fg); font-weight: 600; }
 .item.dir .m { color: var(--mute); }
 .item.dir:hover { color: #fff; }
-/* フォルダ形はグリフだと小さく潰れるので、タブ付きの矩形を CSS で描く */
+/* A folder glyph gets squashed when small, so draw a tabbed rectangle in CSS */
 .item.dir::before,
 #list > .item:not(.dir):not(.file)::before {
   background: var(--accent); border-radius: 2px;
   clip-path: polygon(0 6%, 40% 6%, 50% 24%, 100% 24%, 100% 100%, 0 100%);
 }
-/* ファイルは角を折った紙。フォルダより弱い色にして視線がフォルダに行くようにする */
+/* A file is a dog-eared sheet. Weaker color than folders so the eye goes to folders */
 .item.file::before {
   width: 12px; height: 14px; background: var(--faint); opacity: .55; border-radius: 1px;
   clip-path: polygon(0 0, 65% 0, 100% 28%, 100% 100%, 0 100%);
 }
 .item.file:hover::before, .item.file.on::before { opacity: 1; }
 .item.file.on::before { background: var(--accent); }
-/* トップページのリポ一覧は kind クラスを持たないので、同じ扱いに寄せる */
+/* The top page repo list has no kind class, so treat it the same way */
 #list > .item:not(.dir):not(.file) { color: var(--fg); font-weight: 600; }
 
 /* ---------- content ---------- */
 #main { flex: 1; min-width: 0; padding: 1.3rem 1.6rem 6rem; }
-/* 広い画面で中身が端まで伸びないよう、種類ごとの最大幅で止めて中央に寄せる。余りは左右の余白になる */
+/* On wide screens, cap width per kind and center so content does not stretch to the edges */
 .wrap { margin: 0 auto; }
 .wrap.w-md { max-width: 900px; }
 .wrap.w-issue { max-width: 1000px; }
 .wrap.w-code { max-width: 1280px; }
 #back { display: none; }
-/* 本文側のパンくずはスマホだけで使う（PC は左の見出しにある） */
+/* The body breadcrumb is for phones only (desktop has it in the left heading) */
 .mcrumb { display: none; }
 .readme-head {
   margin: 0 0 1rem; padding: 0 0 .6rem; border-bottom: 1px solid var(--line);
@@ -133,7 +133,7 @@ a { color: inherit; text-decoration: none; }
   display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap;
   padding-bottom: .7rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line);
 }
-/* 長いファイルを下まで読んでも、名前とコピーの釦が手の届く所に残るようにする */
+/* Keep the name and copy button within reach even deep into a long file */
 .head[data-path] {
   position: sticky; top: 0; z-index: 4; background: var(--bg);
   padding-top: .6rem; margin-top: -.6rem;
@@ -155,7 +155,7 @@ a { color: inherit; text-decoration: none; }
 .head .hact:hover { background: var(--btn-hover); color: var(--fg); }
 .head .flash { color: var(--accent); font: 500 .72rem var(--mono); }
 
-/* 同じディレクトリの前後のファイル */
+/* Previous and next file in the same directory */
 .pager {
   display: flex; justify-content: space-between; gap: 1rem;
   margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line);
@@ -178,7 +178,7 @@ a { color: inherit; text-decoration: none; }
   padding: 0;
 }
 
-/* 行の高さ・文字サイズは GitHub の blob 表示に合わせる（12px / 20px） */
+/* Line height and font size match GitHub's blob view (12px / 20px) */
 .hl pre, pre.plain, .markdown-body pre {
   border: 1px solid var(--line);
   border-radius: var(--r-sm); background: var(--card);
@@ -186,26 +186,26 @@ a { color: inherit; text-decoration: none; }
   font: 12px/20px var(--mono);
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
-/* 折り返した続きの行を行番号ぶん字下げして、行の始まりを見分けられるようにする */
+/* Indent wrapped continuation lines by the line number width so line starts stand out */
 .hl pre > span[id^="ln-"] {
   display: block; padding-left: 4rem; text-indent: -4rem;
-  scroll-margin-top: 5rem;  /* 固定したヘッダの下に隠れないように */
+  scroll-margin-top: 5rem;  /* so it is not hidden under the fixed header */
 }
-/* #ln-N で開いた行、押した行に色を付ける。JS があるときは .hit だけを使う
-   （history.replaceState では :target が付け替わらない） */
+/* Color the line opened by #ln-N or clicked. With JS, use only .hit
+   (history.replaceState does not move :target) */
 body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 .hl pre > span.hit {
   margin: 0 -1rem; padding-left: 5rem;
   background: var(--hit); box-shadow: inset 3px 0 0 var(--draft);
 }
-/* pygments の github-dark は行番号 span ごとに黒を塗る。本文背景から浮くので消す */
+/* pygments github-dark paints each line number span black. It stands out from the background, so clear it */
 .hl span.linenos {
   background: none; color: var(--faint); user-select: none; cursor: pointer;
   display: inline-block; width: 3.2rem; text-align: right;
   padding: 0 .8rem 0 0;
 }
 .hl span.linenos:hover { color: var(--accent); }
-/* Wrap: off。行は折り返さず、箱の中を横に送る */
+/* Wrap: off. Lines do not wrap; scroll sideways inside the box */
 .nowrap .hl pre, .nowrap pre.plain {
   white-space: pre; overflow-wrap: normal; overflow-x: auto;
 }
@@ -213,7 +213,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 .nowrap .hl pre > span.hit { min-width: calc(100% + 2rem); }
 
 /* ---------- html ---------- */
-/* 中身の高さは FILE_SCRIPT が中から受け取って伸ばす。JS が無いときと届くまでは画面に対する固定の高さで中を送る */
+/* FILE_SCRIPT grows the frame to the height reported from inside. Without JS or until then, fixed viewport height */
 .htmlview {
   display: block; width: 100%; height: 80vh; margin: 1em 0;
   border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff;
@@ -247,7 +247,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
   border-bottom: 1px solid var(--line-soft);
 }
 .markdown-body h3 { font-size: 1.1rem; }
-/* 目次から飛んだ見出しが、固定したファイル名のヘッダの下に隠れないように */
+/* Keep headings reached from the table of contents from hiding under the fixed file name header */
 .markdown-body :is(h1, h2, h3, h4) { scroll-margin-top: 4.5rem; }
 .markdown-body .toc {
   margin: 0 0 1.4rem; padding: .45rem .9rem;
@@ -275,8 +275,8 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
 }
 .markdown-body blockquote p { margin: 0.4em 0; }
-/* 表は本文の幅を超えると、ページごと横にずれる。表の箱だけを横スクロールさせる。
-   block にすると中身の幅に縮むので、max-content で中身に合わせ、本文の幅で止める */
+/* A table wider than the body shifts the whole page. Scroll only the table box sideways.
+   block shrinks to content width, so fit content with max-content and cap at the body width */
 .markdown-body table {
   display: block;
   width: max-content;
@@ -321,7 +321,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
   border: 0;
   margin: 1.8em 0;
 }
-/* flex にすると mermaid が文字の位置を測り違え、軸ラベルが下で切れ、軸の題が目盛りに重なる */
+/* With flex, mermaid mismeasures text: axis labels get cut off and axis titles overlap ticks */
 .mermaid {
   display: block;
   text-align: center;
@@ -332,10 +332,10 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
   margin: 1.5em 0;
   overflow-x: auto;
 }
-/* mermaid は図の箱の中に一時の div を作って文字を測る。狭い画面ではその幅で測って
-   軸の題が目盛りに重なるので、描いた後の大きさ（既定の 700px）で測らせる */
+/* mermaid measures text in a temporary div inside the diagram box. On narrow screens it measures at that
+   width and axis titles overlap ticks, so make it measure at the drawn size (default 700px) */
 .mermaid > div[id^="d"] { width: 700px; }
-/* .markdown-body pre の背景に負けないよう、同じ詳細度以上で指定する */
+/* Use equal or higher specificity so .markdown-body pre background does not win */
 .markdown-body pre.mermaid { background: #151617; border-color: var(--line-soft); }
 .mermaid .node rect,
 .mermaid .node polygon,
@@ -356,7 +356,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 }
 
 /* ---------- issues ---------- */
-/* アカウント行はフォルダ形ではなく丸で示す */
+/* Account rows get a dot, not a folder shape */
 #list > .item.acct:not(.dir):not(.file)::before {
   width: 10px; height: 10px; margin: 0 2.5px; border-radius: 50%;
   background: var(--accent); clip-path: none;
@@ -368,7 +368,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 .head .hissue:hover { color: var(--fg); border-bottom-color: var(--fg); }
 .head .count { margin-left: auto; }
 
-/* サイドバーのアカウント切り替え */
+/* Account switch in the sidebar */
 .tabs { display: flex; gap: .4rem; margin-top: .7rem; }
 .tabs a {
   flex: 1; text-align: center; padding: .3rem .5rem;
@@ -377,7 +377,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 }
 .tabs a:hover { background: var(--btn-hover); color: var(--fg); }
 .tabs a.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-/* 選んだリポの下に並ぶ Issue。フォルダ形の記号は付けず、字下げで階層を示す */
+/* Issues listed under the selected repo. No folder symbol; indentation shows the level */
 .item.iss { min-height: 32px; padding-left: 2rem; font-size: .8rem; }
 .item.iss::before { display: none; }
 .item.iss .n { flex: none; color: var(--faint); }
@@ -391,7 +391,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 .issue:hover { background: var(--side-hover); }
 .i-top { display: flex; align-items: baseline; gap: .8rem; }
 .i-title { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-/* 行全体を押せるようにする。入れ子のリンクは前面に出して別に押せるようにする */
+/* Make the whole row clickable. Nested links are raised so they can be clicked separately */
 .i-title::after { content: ""; position: absolute; inset: 0; }
 .i-title:hover { color: var(--accent); }
 .i-sub { margin-top: .15rem; color: var(--faint); font: .76rem/1.7 var(--mono); overflow-wrap: anywhere; }
@@ -414,7 +414,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 }
 .isub .wait { color: var(--accent); }
 .isub .wait:hover { text-decoration: underline; }
-/* mermaid が svg の中で `g.label` を使うので、素の .label にすると図の軸ラベルが崩れる */
+/* mermaid uses `g.label` inside its svg, so a bare .label would break diagram axis labels */
 .ilabel {
   padding: 0 .55rem; border: 1px solid var(--line); border-radius: 1rem;
   background: var(--card); color: var(--mute); font: 500 .72rem/1.6 var(--mono);
@@ -425,7 +425,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 .ilinks a:hover { text-decoration: underline; }
 .ilinks span:not(.k) { margin-right: .8rem; overflow-wrap: anywhere; }
 
-/* カードの間に縦の線を通す。カードは不透明なので、線は隙間にだけ見える */
+/* A vertical line through the cards. Cards are opaque, so it shows only in the gaps */
 .thread { position: relative; display: flex; flex-direction: column; gap: 1.1rem; }
 .thread::before {
   content: ""; position: absolute; left: 1.4rem; top: 0; bottom: 0;
@@ -459,23 +459,23 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
     padding-top: calc(.8rem + env(safe-area-inset-top, 0px));
   }
   #list { overflow: visible; }
-  /* ページ全体が1つのスクロール文脈になるので、見出しを sticky にするとヘッダと重なる */
+  /* The whole page is one scroll context, so a sticky heading would overlap the header */
   .dhead { position: static; }
   .item { padding: .7rem .8rem; }
   #main { padding: 1rem 1rem 5rem; }
-  /* ファイルのページは左の一覧ごと隠れるので、パンくずを本文の先頭に出す */
+  /* File pages hide the left list, so show the breadcrumb at the top of the body */
   .mcrumb { display: flex; margin-bottom: 1.1rem; font-size: .8rem; }
   .head[data-path] { padding-top: calc(.6rem + env(safe-area-inset-top, 0px)); }
   .pager a { padding: .6rem .8rem; }
   body.detail #side { display: none; }
   body:not(.detail):not(.home):not(.readme) #main { display: none; }
-  /* README のあるディレクトリは、GitHub と同じく一覧の下に README を出す */
+  /* For a directory with a README, show it below the listing, as on GitHub */
   body.readme #main { border-top: 1px solid var(--line); }
-  /* トップは要約を見せたいので、メニュー（#list）より上に main を置く。
-     タイトル行は先頭のまま。#side を畳んで3つを同じ並びで order する */
+  /* The top page should show the summary, so place main above the menu (#list).
+     The title row stays first: collapse #side and order the three as siblings */
   body.home { display: flex; flex-direction: column; }
   body.home #side { display: contents; }
-  /* #side の背景が消えて本文と同じ地に並ぶので、見出しも地の色に揃える */
+  /* #side's background is gone and it sits on the body's, so match the heading color too */
   body.home #side-head, body.home .dhead { background: var(--bg); }
   body.home #side-head { order: 0; }
   body.home #main { order: 1; padding-bottom: 1rem; }

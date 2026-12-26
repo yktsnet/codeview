@@ -1,20 +1,21 @@
-"""plugins — 設定の `[plugins] modules` に並べた拡張モジュールを読み込み、決まった口で呼ぶ。
+"""plugins: load the plugin modules listed in `[plugins] modules` and call them through fixed hooks.
 
-拡張は Python のモジュールで、次の関数を必要なものだけ持つ。持たない関数は呼ばない。
+A plugin is a Python module with only the functions it needs. Missing ones are not called.
 
-    css(ctx) -> str              本体の CSS の末尾に足す
-    side(ctx) -> str             トップの左メニューの先頭に差し込む塊
-    home(ctx) -> str | None      トップの右側に出す HTML。None なら出さない
-    build(ctx) -> None           public/ と functions/ に自前のページを書く
-    before_publish(ctx) -> None  配信のハッシュを取る前に呼ぶ
-    fingerprint(ctx) -> str      配信のハッシュに足す1行
+    css(ctx) -> str              appended to the package CSS
+    side(ctx) -> str             block inserted at the top of the top page's left menu
+    home(ctx) -> str | None      HTML shown on the right of the top page. None shows nothing
+    build(ctx) -> None           writes its own pages into public/ and functions/
+    before_publish(ctx) -> None  called before the publish hash is taken
+    fingerprint(ctx) -> str      one line added to the publish hash
     issues(ctx, account, repos) -> list[Issue]
-                                 アカウントの `issues` にこのモジュールを挙げたとき、
-                                 そのアカウントのリポ（`Repo` の列）から未消化の Issue を返す
+                                 when an account's `issues` names this module, return the open
+                                 Issues of that account's repos (a sequence of `Repo`)
 
-`home` の HTML に含まれる <script> は、本体がページ末尾へ移す。
-拡張の設定は設定ファイルの `[plugins.<モジュール名の末尾>]` に置き、`ctx.options` で読む。
-拡張のモジュールは、設定ファイルのあるディレクトリからも読める。
+The package moves any <script> in the `home` HTML to the end of the page.
+Plugin settings go in `[plugins.<last part of module name>]` of the config file; read them via
+`ctx.options`.
+Plugin modules can also be imported from the directory of the config file.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from .repo import read_blobs, repos, tracked_blobs
 
 
 class PluginError(Exception):
-    """拡張の読み込みの失敗。メッセージはそのまま利用者に出す。"""
+    """Failure to load a plugin. The message is shown to the user as is."""
 
 
 class Repo(NamedTuple):
@@ -46,9 +47,9 @@ class Context:
     repos: list[Repo]
     public: Path | None = None
     functions: Path | None = None
-    # 生成の途中で本体が埋める。グループ名 -> [(slug, リポ名, ファイル数)]
+    # Filled in by the package during generation. group name -> [(slug, repo name, file count)]
     counts: dict = field(default_factory=dict)
-    # 呼び出し先の拡張の設定表。呼ぶたびに差し替わる
+    # Settings table of the plugin being called. Swapped on every call
     options: dict = field(default_factory=dict)
 
     @property
@@ -64,7 +65,7 @@ class Context:
         return None
 
     def read(self, repo: Repo, path: str) -> bytes | None:
-        """repo の HEAD にあるファイルを読む。無ければ None。"""
+        """Read a file at repo's HEAD. None if absent."""
         sha = dict(tracked_blobs(repo.path)).get(path)
         if sha is None:
             return None
@@ -72,7 +73,7 @@ class Context:
 
 
 def _slugged() -> list[Repo]:
-    """走査対象を slug 付きで返す。リポ名が重なるものだけグループ付きの slug にする。"""
+    """Return the scan targets with slugs. Only duplicate repo names get a group-qualified slug."""
     found = repos()
     names = [path.name for _, path in found]
     return [
@@ -94,11 +95,11 @@ _loaded: list[tuple[str, ModuleType]] | None = None
 
 
 def load() -> list[tuple[str, ModuleType]]:
-    """設定の順に拡張を読み込む。1つでも失敗したら PluginError。"""
+    """Load plugins in config order. PluginError if any one fails."""
     global _loaded
     if _loaded is None:
         loaded = []
-        # 本体をパッケージとして入れても、設定の隣に置いた拡張を読めるようにする
+        # Even when installed as a package, allow importing plugins placed next to the config
         base = str(config.load().source.parent)
         if base not in sys.path:
             sys.path.insert(0, base)

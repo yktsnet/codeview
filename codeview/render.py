@@ -22,7 +22,7 @@ MAX_BYTES = 512 * 1024
 HIGHLIGHT_MAX_BYTES = 96 * 1024
 CODE_STYLE = "github-dark"
 
-# 生成物にコピーして表示する画像。大きすぎるものはコピーしない
+# Images copied into the output for display. Ones that are too large are not copied
 IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".svg")
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -56,7 +56,7 @@ def render_code(path: str, data: bytes) -> str:
 
 
 def render_code_lang(path: str, data: bytes) -> tuple[str, str | None]:
-    """ハイライトした HTML と、言語名（ハイライトしなかったときは None）を返す。"""
+    """Return highlighted HTML and the language name (None if not highlighted)."""
     text = data.decode("utf-8", "replace")
     if len(data) > HIGHLIGHT_MAX_BYTES:
         return '<pre class="plain">' + html.escape(text) + "</pre>", None
@@ -72,7 +72,7 @@ def render_code_lang(path: str, data: bytes) -> tuple[str, str | None]:
     out = highlight(
         text, lexer, HtmlFormatter(cssclass="hl", linenos="inline", linespans="ln")
     )
-    # 中身を当て推量した「テキスト」は言語として名乗らない
+    # A "text" lexer guessed from contents is not reported as a language
     lang = None if lexer.name in ("Text only", "Text") else lexer.name
     return out.replace("\n</span>", "</span>"), lang
 
@@ -81,11 +81,14 @@ def is_html(path: str) -> bool:
     return path.lower().endswith((".html", ".htm"))
 
 
-# sandbox の外からは中身の高さを測れないので、中から親へ送らせる。送るのは数値だけ。
-# 末尾に足すので、閉じていない <script> や <!-- で終わるファイルでは呑まれ、高さは CSS の既定のまま残る
+# Content height cannot be measured from outside the sandbox, so the inside sends it to the parent.
+# Numbers only.
+# It is appended at the end, so a file ending in an unclosed <script> or <!-- swallows it and keeps
+# the CSS height
 HTML_FIT_SCRIPT = (
     "<script>(()=>{let last=0;const send=()=>{"
-    # scrollHeight は枠の高さを下回らないので、はみ出していなければ <html> の箱の高さで縮める
+    # scrollHeight never drops below the frame height, so when nothing overflows, shrink to the
+    # <html> box height
     "const d=document.documentElement;"
     "const h=Math.ceil(d.scrollHeight>innerHeight?d.scrollHeight:d.getBoundingClientRect().height);"
     "if(h!==last){last=h;parent.postMessage({codeviewHeight:h},'*');}};"
@@ -97,11 +100,11 @@ HTML_FIT_SCRIPT = (
 
 
 def render_html_page(path: str, data: bytes) -> tuple[str, str | None]:
-    """描画した HTML の iframe と、折りたたんだソースを返す。
+    """Return an iframe of the rendered HTML and the collapsed source.
 
-    allow-same-origin を付けないので、中のスクリプトは origin が不透明になり、
-    codeview の Cookie や親ページに触れない。中身の末尾には高さを親へ知らせる
-    `HTML_FIT_SCRIPT` を足し、親（FILE_SCRIPT）が iframe を中身の高さまで伸ばす。
+    Without allow-same-origin, scripts inside get an opaque origin and cannot reach
+    codeview cookies or the parent page. `HTML_FIT_SCRIPT`, which reports the height to the parent,
+    is appended to the content, and the parent (FILE_SCRIPT) grows the iframe to fit.
     """
     text = data.decode("utf-8", "replace")
     code, lang = render_code_lang(path, data)
@@ -114,7 +117,7 @@ def render_html_page(path: str, data: bytes) -> tuple[str, str | None]:
     return body, lang
 
 
-# リンクに残してよいスキーム。javascript: や data: は外す
+# Schemes allowed to stay on links. javascript: and data: are removed
 _LINK_SCHEMES = {"", "http", "https", "mailto"}
 
 
@@ -124,7 +127,7 @@ def _is_github(host: str) -> bool:
 
 
 class _Sanitize(Treeprocessor):
-    """画像は文字に、危ういリンクと GitHub へのリンクはリンクでない文字にする。"""
+    """Turn images into text, and unsafe links and links to GitHub into non-link text."""
 
     def run(self, root):
         for el in root.iter():
@@ -140,7 +143,7 @@ class _Sanitize(Treeprocessor):
 
     @staticmethod
     def _keep(href: str) -> bool:
-        # ブラウザは制御文字や空白を無視して解釈するので、先に落としてから判定する
+        # Browsers ignore control characters and spaces, so strip them before judging
         parts = urlsplit(re.sub(r"[\x00-\x20]", "", href))
         if parts.scheme.lower() not in _LINK_SCHEMES:
             return False
@@ -149,21 +152,22 @@ class _Sanitize(Treeprocessor):
 
 @dataclass(frozen=True)
 class LinkContext:
-    """リポの Markdown の相対リンクを、生成したページへ向けるための材料。
+    """What is needed to point relative links in a repo's Markdown at the generated pages.
 
-    md_path は読んでいる `.md` のリポ内パス。解決の基準は表示するページの位置ではなく、これである。
-    files と dirs は、ページになるファイルとディレクトリのリポ内パス（ルートのディレクトリは ""）。
+    md_path is the in-repo path of the `.md` being read. Resolve against it, not the displaying
+    page's location.
+    files and dirs are the in-repo paths of files and directories that become pages (root directory is "").
     """
 
     slug: str
     md_path: str
     files: frozenset[str]
     dirs: frozenset[str]
-    # 生成物にコピーした画像のリポ内パス
+    # In-repo paths of images copied into the output
     images: frozenset[str] = frozenset()
 
     def _target(self, raw: str) -> str | None:
-        """`.md` の位置（`/` 始まりはリポのルート）を基準にしたリポ内パス。リポの外は None。"""
+        """In-repo path relative to the `.md` (a leading `/` is the repo root). None if outside the repo."""
         if raw.startswith("/"):
             target = posixpath.normpath(raw.lstrip("/") or ".")
         else:
@@ -176,8 +180,9 @@ class LinkContext:
         return target
 
     def resolve(self, href: str) -> str | None:
-        """リポ内のページを指すリンクならサイト内の絶対パスを返す。外部・アンカーは href のまま、
-        ページの無い先は None。"""
+        """Return the in-site absolute path for a link to an in-repo page. External and anchor links
+        keep href;
+        targets without a page give None."""
         parts = urlsplit(href.strip())
         if parts.scheme or parts.netloc or not parts.path:
             return href
@@ -193,7 +198,8 @@ class LinkContext:
         return None
 
     def resolve_image(self, src: str) -> str | None:
-        """コピーした画像を指す src ならサイト内の絶対パスを返す。無ければ（リポ外の URL を含む）None。"""
+        """Return the in-site absolute path for a src naming a copied image, else None (including
+        outside URLs)."""
         parts = urlsplit(src.strip())
         if parts.scheme or parts.netloc or not parts.path:
             return None
@@ -207,7 +213,7 @@ class LinkContext:
 class GitHubRepo:
     slug: str
     account: str | None
-    # 生成したのはこのブランチの HEAD。他の ref を指す URL は中身が違いうるので向けない
+    # The output is this branch's HEAD. URLs to other refs may differ in content, so do not redirect them
     branch: str | None
     files: frozenset[str]
     dirs: frozenset[str]
@@ -215,19 +221,19 @@ class GitHubRepo:
 
 @dataclass(frozen=True)
 class GitHubLinks:
-    """GitHub の URL のうち、生成したページに対応するものをサイト内へ向けるための材料。
+    """What is needed to point GitHub URLs that match generated pages into the site.
 
-    repos は `owner/repo`（小文字）から走査対象のリポへ。issues は (`owner/repo`, 番号) から
-    (アカウント, Issue のページ) へ。
+    repos maps `owner/repo` (lowercase) to the scanned repo. issues maps (`owner/repo`, number)
+    to (account, Issue page).
     """
 
     repos: dict[str, GitHubRepo]
     issues: dict[tuple[str, str], tuple[str, str]]
 
     def resolve(self, href: str, account: str | None) -> str | None:
-        """対応するページがあればサイト内の絶対パスを、無ければ None を返す。
+        """Return the in-site absolute path of the matching page, or None.
 
-        Issue へはアカウントが同じときだけ向ける。
+        Issues are linked only within the same account.
         """
         parts = urlsplit(href.strip())
         if parts.scheme.lower() not in ("http", "https"):
@@ -264,10 +270,10 @@ class GitHubLinks:
 
 
 class _ResolveLinks(Treeprocessor):
-    """生成したページに対応するリンクをそのページへ向ける。
+    """Point links that match generated pages at those pages.
 
-    GitHub の URL は github で引く。links があれば、リポ内を指す相対リンクも解決し、
-    ページの無い先はリンクでない文字にする。
+    GitHub URLs are looked up in github. With links, also resolve relative links into the repo,
+    and turn targets without a page into non-link text.
     """
 
     def __init__(
@@ -307,7 +313,7 @@ def _noimg(alt: str | None) -> str:
 
 
 class _ResolveImages(Treeprocessor):
-    """`![]()` をコピーした画像へ向ける。向け先の無い画像は `[alt]` の文字にする。"""
+    """Point `![]()` at the copied image. Images with no target become `[alt]` text."""
 
     def __init__(self, md, links: LinkContext):
         super().__init__(md)
@@ -331,16 +337,16 @@ _ATTR = re.compile(r"""([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?"
 
 
 class _ResolveRawImages(Postprocessor):
-    """生の HTML の `<img>` を `![]()` と同じ規則でコピーした画像へ向ける。
+    """Point raw-HTML `<img>` at copied images by the same rules as `![]()`.
 
-    生の HTML は htmlStash に退避されていて Treeprocessor から見えない。描き終えた HTML 全体を
-    書き換えると `![]()` の解決済みの src をもう一度解決してしまうので、退避した塊だけを書き換える。
+    Raw HTML is stashed in htmlStash and invisible to a Treeprocessor. Rewriting the whole rendered HTML
+    would resolve already-resolved `![]()` srcs again, so rewrite only the stashed chunks.
     """
 
     def __init__(self, md, links: LinkContext):
         super().__init__(md)
         self.links = links
-        # toc が見出しを描くときにも後処理が走る。書き換えた塊をもう一度解決しない
+        # Postprocessors also run when toc renders headings. Do not resolve a rewritten chunk again
         self._done: set[int] = set()
 
     def run(self, text):
@@ -370,7 +376,7 @@ class _ResolveRawImages(Postprocessor):
 
 
 class _NoRawHtml(Extension):
-    """生の HTML を解釈せず、文字として出す。信頼できない入力用。"""
+    """Do not interpret raw HTML; emit it as text. For untrusted input."""
 
     def extendMarkdown(self, md):
         md.preprocessors.deregister("html_block")
@@ -383,10 +389,10 @@ _CODE = re.compile(r"(```.*?```|~~~.*?~~~|`[^`\n]+`)", re.S)
 
 
 def _link_refs(text: str, refs: dict[str, str]) -> str:
-    """コードの外の `#N` を、refs にあるものはリンクにする。
+    """Link `#N` outside code when N is in refs.
 
-    行頭の `#N` は python-markdown が見出しにしてしまうので、リンクにならなかったものは
-    エスケープして文字のまま残す。
+    python-markdown turns a line-leading `#N` into a heading, so those left unlinked
+    are escaped and kept as text.
     """
     parts = _CODE.split(text)
     for i in range(0, len(parts), 2):
@@ -400,12 +406,12 @@ def _link_refs(text: str, refs: dict[str, str]) -> str:
     return "".join(parts)
 
 
-# 見出しがこれより少ない文書は、目次を付けても読む手間が減らない
+# For documents with fewer headings than this, a table of contents saves no reading effort
 TOC_MIN = 4
 
 
 def _toc(tokens: list[dict]) -> str:
-    """h1〜h3 の見出しから、畳める目次を作る。表題1つだけの h1 は数えない。"""
+    """Build a collapsible table of contents from h1-h3 headings. A lone title h1 is not counted."""
     flat: list[tuple[int, str, str]] = []
 
     def walk(items):
@@ -436,12 +442,12 @@ def render_markdown(
     github: GitHubLinks | None = None,
     account: str | None = None,
 ) -> tuple[str, str]:
-    """safe は信頼できない入力用（生の HTML を実行せず、画像と GitHub へのリンクを出さない）。
+    """safe is for untrusted input (no raw HTML execution, no images or GitHub links).
 
-    refs は safe のときだけ使い、`#N` から飛び先への対応を渡す。
-    links は safe でないときだけ使い、リポ内への相対リンクの解決に使う。
-    github を渡すと、GitHub の URL のうち生成したページに対応するものは、safe でもそのページへ向ける。
-    account は読んでいる文書のアカウントで、Issue へ向けるかの判定に使う。
+    refs is used only when safe, and maps `#N` to its target.
+    links is used only when not safe, to resolve relative links into the repo.
+    With github, GitHub URLs that match generated pages point to them, even when safe.
+    account is the account of the document being read, used to decide whether to link Issues.
     """
     text = data.decode("utf-8", "replace")
     if len(data) > MAX_BYTES:
@@ -458,7 +464,7 @@ def render_markdown(
 
     preprocessed = MERMAID_BLOCK.sub(_sub_mermaid, text)
 
-    # attr_list は {: onclick=… } で属性を差せるので、safe では使わない
+    # attr_list can inject attributes like {: onclick=… }, so it is not used when safe
     if safe:
         extensions = ["fenced_code", "tables", "sane_lists", "codehilite", _NoRawHtml()]
     else:
@@ -473,19 +479,19 @@ def render_markdown(
                 "linenums": False,
                 "guess_lang": False,
             },
-            # 既定の slugify は日本語を落として `_1` のような id にするので、文字を残す
+            # The default slugify drops Japanese and yields ids like `_1`, so keep the characters
             **({} if safe else {"toc": {"slugify": slugify_unicode}}),
         },
     )
     resolve = links if not safe else None
     if resolve is not None or github is not None:
-        # _Sanitize（5）が GitHub へのリンクを文字にする前に書き換える
+        # Rewrite before _Sanitize (5) turns GitHub links into text
         md.treeprocessors.register(
             _ResolveLinks(md, resolve, github, account), "resolve_links", 6
         )
     if resolve is not None:
         md.treeprocessors.register(_ResolveImages(md, resolve), "resolve_images", 6)
-        # raw_html（30）が退避した塊を戻す前に書き換える
+        # Rewrite before raw_html (30) restores the stashed chunks
         md.postprocessors.register(_ResolveRawImages(md, resolve), "resolve_raw_images", 35)
     html_content = md.convert(preprocessed)
 
@@ -504,9 +510,9 @@ def render_markdown(
     toc = "" if safe else _toc(getattr(md, "toc_tokens", []))
     body = f'<div class="markdown-body">{toc}{html_content}</div>'
 
-    # build.py が書き出した同梱の mermaid を読む。通常のスクリプトなので file:// でも動く。
-    # ESM でしか配られない layout-elk を IIFE にまとめて同じファイルの末尾につなぎ、
-    # mermaidLayoutElk として公開している。GitHub と同じく、書いた順を保って ELK で配置する
+    # Load the bundled mermaid written by build.py. A classic script, so it works over file:// too.
+    # layout-elk ships only as ESM, so it is bundled as an IIFE, appended to the same file and exposed
+    # as mermaidLayoutElk. As on GitHub, lay out with ELK keeping the written order
     from codeview import build
 
     script = (

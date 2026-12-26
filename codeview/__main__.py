@@ -1,4 +1,4 @@
-"""codeview のコマンド。作業ディレクトリの codeview.toml を読み、そこへ生成物を書く。"""
+"""codeview commands. Read codeview.toml in the working directory and write the output there."""
 
 from __future__ import annotations
 

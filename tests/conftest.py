@@ -1,7 +1,7 @@
-"""見本のリポ群・設定・偽の gh を一時ディレクトリに作り、生成器を別プロセスで回す。
+"""Create sample repos, config and a fake gh in a temporary directory and run the generator in a subprocess.
 
-生成器は設定と拡張をプロセスの中でキャッシュするので、ケースごとに別プロセスで呼ぶ。
-設定は git リポ（配信するリポ）の中に置き、`codeview` をそこで動かす。
+The generator caches config and plugins in-process, so call it in a separate process per case.
+The config lives inside a git repo (the published one), and `codeview` runs there.
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# 偽の gh。`-R <owner>/<repo>` を見て、$FAKE_GH_DIR/<repo>.json を返す。無ければ失敗する。
-# 呼ばれた repo と GH_CONFIG_DIR を calls.log に残す
+# Fake gh. Looks at `-R <owner>/<repo>` and returns $FAKE_GH_DIR/<repo>.json, failing if absent.
+# Records the called repo and GH_CONFIG_DIR in calls.log
 FAKE_GH = """#!/usr/bin/env python3
 import os, sys
 args = sys.argv[1:]
@@ -180,7 +180,7 @@ def site(tmp_path: Path) -> Site:
     (own / "alpha" / "uncommitted.py").write_text("print('wip')\n")
 
     make_repo(own / "00archive" / "old", {"a.py": "x = 1\n"})
-    # worktree は .git がファイルになる
+    # In a worktree, .git is a file
     wt = own / "wt"
     wt.mkdir(parents=True)
     (wt / ".git").write_text("gitdir: /nowhere\n")
@@ -200,7 +200,7 @@ def site(tmp_path: Path) -> Site:
     config = tmp_path / "site" / "codeview.toml"
     make_repo(config.parent, {"codeview.toml": textwrap.dedent(CONFIG).format(home=home)})
 
-    # 端末の GH_CONFIG_DIR が漏れると、gh_config_dir を設定しないアカウントの呼び出しに乗る
+    # A leaked terminal GH_CONFIG_DIR would apply to calls for accounts without gh_config_dir
     env = {
         **{k: v for k, v in os.environ.items() if k != "GH_CONFIG_DIR"},
         "HOME": str(home),
@@ -229,5 +229,5 @@ def site(tmp_path: Path) -> Site:
             )
         ],
     )
-    # gamma の JSON は置かない（取得に失敗するリポ）
+    # No JSON for gamma (a repo whose fetch fails)
     return s

@@ -10,7 +10,7 @@ from . import config
 
 
 def repos() -> list[tuple[str, Path]]:
-    """走査対象のリポジトリを (グループ名, パス) で返す。"""
+    """Return the repositories to scan as (group name, path)."""
     found = []
     cfg = config.load()
     for root in cfg.roots:
@@ -29,7 +29,7 @@ def repos() -> list[tuple[str, Path]]:
 
 
 def tracked_blobs(repo: Path) -> list[tuple[str, str]]:
-    """HEAD に含まれる (パス, blob sha) を返す。コミットが1つも無ければ空。"""
+    """Return (path, blob sha) for HEAD. Empty if there are no commits."""
     proc = subprocess.run(
         ["git", "ls-tree", "-r", "-z", "HEAD"],
         cwd=repo,
@@ -50,9 +50,10 @@ def tracked_blobs(repo: Path) -> list[tuple[str, str]]:
 
 
 def last_modified(repo: Path) -> dict[str, int]:
-    """HEAD から辿って各パスに最後に触れたコミットの日時（コミッタ日時の epoch 秒）。
+    """Time of the last commit touching each path, walking from HEAD (committer date, epoch seconds).
 
-    リポごとに `git log` を1回だけ呼ぶ。コミットが無ければ空。shallow clone では辿れた範囲の値になる。
+    Calls `git log` only once per repo. Empty without commits. In a shallow clone, limited to the
+    reachable range.
     """
     proc = subprocess.run(
         ["git", "log", "-z", "--no-renames", "--format=%x01%ct", "--name-only", "HEAD"],
@@ -69,7 +70,7 @@ def last_modified(repo: Path) -> dict[str, int]:
             ts = int(token[1:])
             after_header = True
             continue
-        # ヘッダの直後の名前だけ、書式が差し込んだ改行を先頭に持つ
+        # Only the name right after a header starts with the newline inserted by the format
         if after_header and token.startswith(b"\n"):
             token = token[1:]
         after_header = False
@@ -79,7 +80,7 @@ def last_modified(repo: Path) -> dict[str, int]:
 
 
 def read_blobs(repo: Path, shas: list[str]) -> dict[str, bytes]:
-    """blob を一括で読む。sha -> bytes。"""
+    """Read blobs in one batch. sha -> bytes."""
     blobs = {}
     if not shas:
         return blobs
@@ -106,7 +107,7 @@ def read_blobs(repo: Path, shas: list[str]) -> dict[str, bytes]:
 
 
 def head(repo: Path) -> str | None:
-    """HEAD のコミット。コミットが1つも無ければ None。"""
+    """The HEAD commit. None if there are no commits."""
     proc = subprocess.run(
         ["git", "rev-parse", "-q", "--verify", "HEAD"],
         cwd=repo,
@@ -117,7 +118,7 @@ def head(repo: Path) -> str | None:
 
 
 def markdown_mentions(repo: Path, word: str) -> bool:
-    """HEAD の Markdown のどれかが word を含むか（大文字小文字を区別しない）。"""
+    """Whether any Markdown file at HEAD contains word (case-insensitive)."""
     proc = subprocess.run(
         ["git", "grep", "-q", "-I", "-i", "-F", "-e", word, "HEAD", "--", "*.md", "*.markdown"],
         cwd=repo,
@@ -127,7 +128,7 @@ def markdown_mentions(repo: Path, word: str) -> bool:
 
 
 def branch(repo: Path) -> str | None:
-    """HEAD が指すブランチ名。detached なら None。"""
+    """Name of the branch HEAD points to. None if detached."""
     proc = subprocess.run(
         ["git", "symbolic-ref", "-q", "--short", "HEAD"],
         cwd=repo,
@@ -138,7 +139,7 @@ def branch(repo: Path) -> str | None:
 
 
 def remote_host(repo: Path) -> str | None:
-    """`origin` の URL からホスト名を取り出す。remote が無ければ None。"""
+    """Extract the host name from the `origin` URL. None without a remote."""
     proc = subprocess.run(
         ["git", "config", "--get", "remote.origin.url"],
         cwd=repo,
@@ -146,7 +147,7 @@ def remote_host(repo: Path) -> str | None:
         text=True,
     )
     url = proc.stdout.strip()
-    # scp 形式（`git@github.com:o/r.git`、`work:o/r.git`）と URL 形式の両方
+    # Both scp form (`git@github.com:o/r.git`, `work:o/r.git`) and URL form
     m = re.match(r"^[a-z+]+://(?:[^@/]+@)?([^/:]+)", url) or re.match(
         r"^(?:[^@/:]+@)?([^/:]+):", url
     )
@@ -161,7 +162,7 @@ def owner_repo(repo: Path) -> str:
         text=True,
     )
     url = proc.stdout.strip()
-    # scp 形式（`<host>:<owner>/<repo>.git`）と https 形式の両方を受ける
+    # Accept both scp form (`<host>:<owner>/<repo>.git`) and https form
     m = re.search(r"[:/]([^/:]+/[^/:]+?)(?:\.git)?/?$", url)
     if not m:
         raise RuntimeError(f"no owner/repo in remote: {url or '(none)'}")
@@ -169,9 +170,9 @@ def owner_repo(repo: Path) -> str:
 
 
 def account_of(group: str, repo: Path) -> str | None:
-    """Issue の台帳を持つアカウント名。remote のホストが決め手で、無ければ置き場のグループ。
+    """Name of the account whose Issue ledger applies. The remote host decides, else the location group.
 
-    どちらにも当たらなければ None（Issue の集計から外す）。
+    None if neither matches (excluded from Issue collection).
     """
     accounts = config.load().accounts
     host = remote_host(repo)

@@ -1,9 +1,9 @@
-"""Pages プロジェクトの状態とデプロイ履歴を見る。
+"""Show the state and deployment history of the Pages project.
 
     codeview cf-status [--project NAME]
 
-デプロイが1件も無い場合、GitHub App が対象リポを見えていない可能性が高い
-（配信ブランチへの push は起きているのに反応が無いなら、ほぼこれ）。
+With no deployments at all, the GitHub App most likely cannot see the target repo
+(if pushes to the publish branch happen but nothing reacts, this is almost always it).
 """
 
 from __future__ import annotations
@@ -43,11 +43,11 @@ def main(argv: list[str] | None = None) -> int:
         f"source       {source.get('type')} {source_config.get('owner')}/{source_config.get('repo_name')}"
     )
     print(f"deployments  enabled={source_config.get('deployments_enabled')}")
-    # main には public/ が無く、preview が有効だと push のたびに必ず失敗が積まれる
+    # main has no public/, so with preview enabled every push piles up a failure
     print(f"preview      {source_config.get('preview_deployment_setting')}")
     print(f"subdomain    {project.get('subdomain')}")
 
-    # カスタムドメインは追加できても検証が通るまで配信されない。status を見ないと分からない
+    # A custom domain can be added but is not served until validation passes. Only status shows this
     domains = api(token, f"{acc}/pages/projects/{project_name}/domains").get("result") or []
     print(f"\ndomains      {len(domains)}")
     for d in domains:

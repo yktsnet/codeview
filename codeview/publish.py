@@ -1,10 +1,10 @@
-"""build → 配信ブランチへ push。
+"""build, then push to the publish branch.
 
-配信するリポは設定ファイルのあるリポで、生成物はその直下の public/ と functions/ に書く。
+The published repo is the one holding the config file; output goes to public/ and functions/ under it.
 
-配信ブランチは親を持たない単一コミットとして毎回作り直す。生成物は全リポ分の HTML で
-毎回ほぼ全ファイルが差し替わるため、履歴を積むとリポジトリが際限なく膨らむ。
-作業ツリーに触らないよう、一時 index に載せて plumbing で木とコミットを作る。
+The publish branch is recreated every time as a single parentless commit. The output is HTML for all
+repos and nearly every file changes each time, so keeping history would bloat the repo without limit.
+To leave the working tree untouched, build the tree and commit with plumbing on a temporary index.
 """
 
 from __future__ import annotations
@@ -24,12 +24,13 @@ from pathlib import Path
 from codeview import config, plugins
 from codeview.repo import account_of, repos
 
-# Pages が配るのは公開ディレクトリと Functions だけ。生成器は配信ブランチに載せない
+# Pages serves only the public directory and Functions. The generator is not put on the publish branch
 ASSETS = ("public", "functions")
 
 _cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
 STATE = _cache / "codeview" / "publish-state"
-# 定期実行の起動は数秒〜数十秒ずれる。間隔ちょうどの回を見送って一周遅れないよう、その分を差し引く
+# Scheduled runs start seconds to tens of seconds off. Subtract that so an on-time run is not
+# skipped a full cycle
 SLACK = 300
 
 
@@ -68,7 +69,7 @@ def _git(*args: str, env: dict | None = None) -> str:
 def _tree_of_assets() -> str:
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        # 生成物は作業ブランチでは無視されている。配信ブランチには載せる
+        # The output is ignored on work branches. Put it on the publish branch
         _git("add", "--force", "--", *ASSETS, env=env)
         return _git("write-tree", env=env)
 
@@ -90,16 +91,17 @@ def _head(path: Path) -> str:
 
 
 def _fingerprint(ctx: plugins.Context) -> dict:
-    """配信のハッシュ。`accounts` はアカウントごとの走査対象リポの HEAD、`global` はそれ以外
-    （拡張の行・配信するリポの HEAD・本体の版）。
+    """Publish hash. `accounts` is the HEADs of each account's scanned repos; `global` is the rest
+    (plugin lines, the published repo's HEAD, the package version).
 
-    GitHub の Issue は見ない。Issue だけの動きでは配信せず、次にコミットで配信するときに載る。
-    配信するリポの未コミット変更もハッシュに出ない。定期実行が拾うのはコミット済みの状態だけで、
-    手元の実験を配信させないため。手動 publish はハッシュを見ないので確認はそちらで足りる。
+    GitHub Issues are ignored: Issue-only activity does not publish, and appears at the next
+    commit-driven one.
+    Uncommitted changes in the published repo are not hashed either: scheduled runs pick up only committed
+    state, so local experiments are not published. Manual publish ignores the hash, so use it to check.
     """
     accounts: dict[str, list[str]] = {}
     for group, path in repos():
-        # どのアカウントにも属さないリポは "" にまとめ、毎回見る
+        # Repos belonging to no account are grouped under "" and checked every time
         name = account_of(group, path) or ""
         accounts.setdefault(name, []).append(f"{group}/{path.name}\t{_head(path)}")
     rest = [f"__plugin__\t{line}" for line in plugins.fingerprint(ctx)]
@@ -116,14 +118,14 @@ def _load_state() -> dict | None:
         state = json.loads(STATE.read_text())
     except (OSError, ValueError):
         return None
-    # ハッシュだけを書いていた旧形式は、状態なしとして一度配信し直す
+    # The old format stored only the hash; treat it as no state and publish once again
     if not isinstance(state, dict) or not isinstance(state.get("accounts"), dict):
         return None
     return state
 
 
 def _due(prev: dict, now: int) -> set[str]:
-    """前回の状態のうち、今回変化を見るアカウント。`check_every_hours` が経っていないものは見ない。"""
+    """Accounts from the previous state to check now. Those within `check_every_hours` are skipped."""
     every = {a.name: a.check_every_hours for a in config.load().accounts}
     due = set()
     for name, entry in prev["accounts"].items():
@@ -137,7 +139,7 @@ def _changed(prev: dict, current: dict, due: set[str]) -> bool:
     if prev.get("global") != current["global"]:
         return True
     old = prev["accounts"]
-    # アカウントが増えた・消えたときは、間隔を待たずに配信する
+    # When accounts were added or removed, publish without waiting for the interval
     if set(old) != set(current["accounts"]):
         return True
     return any(old[name].get("digest") != current["accounts"][name] for name in due)
@@ -151,14 +153,15 @@ def _save(state: dict) -> None:
 def publish(remote: str, branch: str, dry_run: bool, if_changed: bool) -> int:
     ctx = plugins.context()
     plugins.before_publish(ctx)
-    # build 前に採る。生成中に元リポが動いた分は次回に回るほうが、取り落とすより安全
+    # Take it before the build. Source changes during generation going to the next run is safer than
+    # losing them
     fingerprint = _fingerprint(ctx)
     now = int(time.time())
     prev = _load_state() if if_changed else None
     if prev is not None:
         due = _due(prev, now)
         if not _changed(prev, fingerprint, due):
-            # 見た時刻だけ進める。digest は前回の配信のものを残し、まだ見ていない変化を取り落とさない
+            # Advance only the check time. Keep the last published digest so unseen changes are not lost
             for name in due:
                 prev["accounts"][name]["checked"] = now
             _save(prev)
@@ -166,7 +169,7 @@ def publish(remote: str, branch: str, dry_run: bool, if_changed: bool) -> int:
             return 0
 
     site = _site()
-    # 前回の public/ を残し、入力の変わったリポだけを作り直す。出力は全部を作り直したときと同じになる
+    # Keep the previous public/ and rebuild only repos whose inputs changed. Output equals a full rebuild
     subprocess.run(
         [sys.executable, "-m", "codeview", "build", "--incremental"],
         check=True,

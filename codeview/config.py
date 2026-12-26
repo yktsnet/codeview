@@ -1,7 +1,7 @@
-"""config — 走査対象・アカウント・配信先を設定ファイル（TOML）から読む。
+"""config: read scan targets, accounts and publish destination from a config file (TOML).
 
-場所は環境変数 `CODEVIEW_CONFIG`、無ければ作業ディレクトリの `codeview.toml`。
-読めない・書式が誤っているときは `ConfigError` で止める。既定値で続行はしない。
+The location is the env var `CODEVIEW_CONFIG`, or else `codeview.toml` in the working directory.
+An unreadable or malformed file stops with `ConfigError`. Never continue with defaults.
 """
 
 from __future__ import annotations
@@ -19,13 +19,13 @@ MAX_ACCOUNTS = 2
 
 
 class ConfigError(Exception):
-    """設定の誤り。メッセージはそのまま利用者に出す。"""
+    """Config error. The message is shown to the user as is."""
 
 
 @dataclass(frozen=True)
 class Root:
     group: str
-    # `path` は 1 つのリポそのもの、`children` は直下の git リポすべて
+    # `path` is a single repo itself, `children` is every git repo directly below
     path: Path | None = None
     children: Path | None = None
 
@@ -35,16 +35,16 @@ class Account:
     name: str
     hosts: tuple[str, ...]
     groups: tuple[str, ...]
-    # "github"、"none"、または Issue を返す拡張のモジュール名
+    # "github", "none", or the module name of a plugin that returns Issues
     issues: str = "github"
     gh_config_dir: Path | None = None
-    # `publish --if-changed` がこのアカウントのリポの変化を見る間隔（時間）。None は毎回見る
+    # Hours between `publish --if-changed` checks of this account's repos. None checks every time
     check_every_hours: int | None = None
 
 
 @dataclass(frozen=True)
 class RepoScan:
-    """`[scan.repos."<slug>"]` の追加分。全体の `[scan]` の値に足して適用される。"""
+    """Additions from `[scan.repos."<slug>"]`, applied on top of the global `[scan]` values."""
 
     skip_exts: tuple[str, ...] = ()
     exclude_prefixes: tuple[str, ...] = ()
@@ -57,12 +57,12 @@ class Config:
     skip_dirs: frozenset[str] = frozenset()
     exclude_prefixes: tuple[str, ...] = ()
     skip_exts: tuple[str, ...] = ()
-    # slug -> そのリポだけに足す除外
+    # slug -> exclusions added for that repo only
     repo_scan: dict[str, RepoScan] = field(default_factory=dict)
     accounts: tuple[Account, ...] = ()
     publish_remote: str = "origin"
     publish_branch: str = "deploy"
-    # 読み込む拡張のモジュール名（並べた順）と、拡張ごとの設定表（モジュール名の末尾で引く）
+    # Plugin module names to load (in order) and per-plugin tables (keyed by the last module name part)
     plugins: tuple[str, ...] = ()
     plugin_options: dict = field(default_factory=dict)
 
@@ -163,7 +163,7 @@ def _accounts(data: dict, src: Path, plugins: tuple[str, ...]) -> tuple[Account,
         if gh_dir and issues != "github":
             raise ConfigError(f"{where}: 'gh_config_dir' needs issues = \"github\"")
         every = row.get("check_every_hours")
-        # bool は int の派生なので、true を 1 と取り違えないよう先に弾く
+        # bool subclasses int, so reject it first to avoid taking true for 1
         if every is not None and (isinstance(every, bool) or not isinstance(every, int) or every < 1):
             raise ConfigError(f"{where}: 'check_every_hours' must be a positive integer")
         accounts.append(
@@ -184,7 +184,7 @@ def _accounts(data: dict, src: Path, plugins: tuple[str, ...]) -> tuple[Account,
 
 
 def plugin_key(module: str) -> str:
-    """拡張の設定表 `[plugins.<key>]` の key。モジュール名の末尾。"""
+    """Key of the plugin table `[plugins.<key>]`: the last part of the module name."""
     return module.rsplit(".", 1)[-1]
 
 
