@@ -17,6 +17,14 @@ from conftest import commit, gh_row, git
 from codeview.render import HTML_FIT_SCRIPT
 
 
+# Guarantee: A children root scans every git repo directly under it.
+# Guarantee: A scanned repo gets pages for the files in its HEAD.
+# Guarantee: The top page lists links to the scanned repos.
+# Guarantee: Paths that start with an entry of exclude_prefixes get no page.
+# Guarantee: Files with an extension in skip_exts get no page.
+# Guarantee: Uncommitted files get no page.
+# Guarantee: Directories listed in skip_dirs are not scanned.
+# Guarantee: A directory whose .git is a file (a worktree) is not scanned.
 def test_scans_children_and_skips(site):
     public, _ = site.build()
     alpha = public / "alpha"
@@ -33,6 +41,7 @@ def test_scans_children_and_skips(site):
     assert 'href="alpha/index.html"' in index and 'href="beta/index.html"' in index
 
 
+# Guarantee: A path root scans only that one repo.
 def test_scans_single_repo_path(site):
     text = site.config.read_text().replace(
         '[[roots]]\ngroup = "work"\nchildren = "{0}/work"'.format(site.home),
@@ -69,6 +78,8 @@ def _repo_scan_site(site, extra=REPO_SCAN):
     site.write_config(site.config.read_text() + extra)
 
 
+# Guarantee: The skip_exts and exclude_prefixes written in [scan.repos."<slug>"] apply only to the repo of that slug, in addition to the global [scan] values.
+# Guarantee: Files excluded per repo, like files excluded globally, are not Markdown link targets (they are not linked and only the text remains).
 def test_repo_scan_adds_to_global_for_that_repo_only(site):
     _repo_scan_site(site)
     public, _ = site.build()
@@ -91,6 +102,7 @@ def test_repo_scan_adds_to_global_for_that_repo_only(site):
     _assert_relative_and_resolvable(public)
 
 
+# Guarantee: A GitHub URL pointing to a file excluded per repo stays an external URL.
 def test_repo_scan_excluded_file_is_not_a_github_link_target(site):
     _repo_scan_site(site)
     commit(
@@ -102,6 +114,7 @@ def test_repo_scan_excluded_file_is_not_a_github_link_target(site):
     assert found["m"].startswith("https://github.com/")
 
 
+# Guarantee: If [scan.repos."<slug>"] has a key other than skip_exts and exclude_prefixes, codeview prints error:, exits non-zero, and does not create public/.
 def test_repo_scan_unknown_key_stops_before_build(site):
     _repo_scan_site(site, '\n[scan.repos."alpha"]\nskip_dirs = ["x"]\n')
     public, proc = site.build(check=False)
@@ -110,6 +123,7 @@ def test_repo_scan_unknown_key_stops_before_build(site):
     assert not public.exists()
 
 
+# Guarantee: If a per-slug value of [scan.repos] is not a table, codeview prints error:, exits non-zero, and does not create public/.
 def test_repo_scan_must_be_a_table_per_repo(site):
     site.write_config(site.config.read_text() + '\n[scan.repos]\nalpha = ".png"\n')
     public, proc = site.build(check=False)
@@ -117,6 +131,7 @@ def test_repo_scan_must_be_a_table_per_repo(site):
     assert not public.exists()
 
 
+# Guarantee: Writing in [scan.repos] a slug that is not among the scan targets does not stop build, and the slug is printed to standard error.
 def test_repo_scan_unknown_slug_warns_and_continues(site):
     site.write_config(site.config.read_text() + '\n[scan.repos."gone"]\nskip_exts = [".py"]\n')
     public, proc = site.build()
@@ -124,6 +139,8 @@ def test_repo_scan_unknown_slug_warns_and_continues(site):
     assert (public / "alpha" / "main.py.html").is_file()
 
 
+# Guarantee: build --incremental rebuilds a repo whose per-repo settings ([scan.repos]) changed.
+# Guarantee: The output of build --incremental is the same as that of a rebuild without it.
 def test_repo_scan_change_rebuilds_incrementally(site, tmp_path):
     _repo_scan_site(site, "")
     _build_incremental(site)
@@ -133,6 +150,8 @@ def test_repo_scan_change_rebuilds_incrementally(site, tmp_path):
     assert _tree(public) == _tree(_full_build_elsewhere(site, tmp_path / "1"))
 
 
+# Guarantee: The page of a directory that has a README renders the README below the listing.
+# Guarantee: The page of a directory without a README renders the first file of the listing in the same position as a README.
 def test_readme_on_directory_page(site):
     public, _ = site.build()
     page = (public / "alpha" / "index.html").read_text()
@@ -145,6 +164,7 @@ def test_readme_on_directory_page(site):
     assert "Select a file" not in docs
 
 
+# Guarantee: The page of a directory with no files directly in it shows a guide message.
 def test_guide_on_directory_page_without_files(site):
     commit(site.home / "own" / "alpha", {"pkg/sub/x.py": "x = 1\n"})
     public, _ = site.build()
@@ -152,6 +172,8 @@ def test_guide_on_directory_page_without_files(site):
     assert "Select a file" in page
 
 
+# Guarantee: When no extension is configured, only _middleware.js is written to functions/.
+# Guarantee: When no extension is configured, the top page holds only the repo list and counts.
 def test_no_plugins_means_plain_top(site):
     public, _ = site.build()
     out = public.parent
@@ -161,6 +183,10 @@ def test_no_plugins_means_plain_top(site):
     assert "repos /" in index
 
 
+# Guarantee: A file page shows the line count and, when the file can be highlighted, the language in its header.
+# Guarantee: A file page puts a breadcrumb from the top page in its body.
+# Guarantee: A file page shows links to the previous and next files in the same directory (in the same order as the left list).
+# Guarantee: The page of a file in a directory with only one file shows no previous and next links.
 def test_file_page_navigation(site):
     public, _ = site.build()
     page = (public / "alpha" / "main.py.html").read_text()
@@ -201,6 +227,15 @@ HTML_DOC = (
 )
 
 
+# Guarantee: The page of an .svg file renders it as code.
+# Guarantee: The file page of .html and .htm puts in its body an <iframe> whose srcdoc is the file content with only the script that sends the height to the parent (HTML_FIT_SCRIPT) appended.
+# Guarantee: The file page of .html and .htm has a script that grows the iframe to the height sent from its content (without JavaScript the height stays 80% of the screen).
+# Guarantee: The sandbox attribute of the iframe on the file page of .html and .htm includes allow-scripts.
+# Guarantee: The sandbox attribute of the iframe on the file page of .html and .htm does not include allow-same-origin.
+# Guarantee: On the file page of .html and .htm, the highlighted source is also readable without JavaScript (through <details>).
+# Guarantee: On the file page of .html and .htm, the header metadata and Copy file are the same as on other code pages, and Copy file copies the source.
+# Guarantee: The file page of an .html or .htm file over 512 KiB shows no iframe and shows Too large to display.
+# Guarantee: The file page of a binary .html or .htm file shows no iframe and shows Binary.
 def test_html_file_page_renders_in_sandboxed_iframe(site):
     alpha = site.home / "own" / "alpha"
     big = "<p>" + "x" * (512 * 1024) + "</p>\n"
@@ -257,6 +292,10 @@ def _head_of(page):
     return re.search(r'<div class="head".*?</span>', page, re.S).group(0)
 
 
+# Guarantee: A file page header shows, after "line count · size", the date and time of the last commit that touched the file.
+# Guarantee: The date written statically in a file page header does not depend on the current time at generation.
+# Guarantee: The date and time in a file page header has epoch seconds in the data-ts of <time>, and with JavaScript it is rewritten to a relative time.
+# Guarantee: The left list and directory pages show no dates.
 def test_file_header_shows_last_modified_not_in_listing(site):
     alpha = site.home / "own" / "alpha"
     _commit_at(alpha, {"main.py": 'print("hello 2")\n'}, "2024-03-05T12:00:00Z")
@@ -285,6 +324,12 @@ def test_file_header_shows_last_modified_not_in_listing(site):
     assert "<time" not in (public / "alpha" / "index.html").read_text()
 
 
+# Guarantee: In the left list, a directory whose only content is one directory is joined with that child directory into a single a/b/c row.
+# Guarantee: A chain of directories in the left list stops where the content is no longer just one directory.
+# Guarantee: A joined row in the left list links to the page of the deepest directory of the chain.
+# Guarantee: The count on a joined row in the left list is the number of files under the deepest directory of the chain.
+# Guarantee: Pages of the intermediate directories that were joined (a/, a/b/) are also written.
+# Guarantee: The breadcrumb links to the intermediate directories that were joined.
 def test_dir_only_chains_collapse_into_one_row(site):
     alpha = site.home / "own" / "alpha"
     commit(
@@ -326,6 +371,7 @@ def test_dir_only_chains_collapse_into_one_row(site):
     _assert_relative_and_resolvable(public)
 
 
+# Guarantee: A Markdown page with four or more headings (h1 to h3, excluding a single h1 that is the title) shows a collapsible table of contents at the top.
 def test_long_markdown_gets_toc(site):
     heads = "".join(f"## 節{i}\n\n本文\n\n" for i in range(4))
     commit(site.home / "own" / "alpha", {"docs/long.md": "# 表題\n\n" + heads})
@@ -337,6 +383,8 @@ def test_long_markdown_gets_toc(site):
     assert 'class="toc"' not in (public / "alpha" / "docs" / "guide.md.html").read_text()
 
 
+# Guarantee: A Markdown page containing a Mermaid diagram does not load scripts from external hosts.
+# Guarantee: The scripts loaded by a Markdown page containing a Mermaid diagram are files written to public/.
 def test_mermaid_page_loads_only_bundled_script(site):
     md = "# 図\n\n```mermaid\ngraph TD\n  A --> B\n```\n"
     commit(site.home / "own" / "alpha", {"docs/diagram.md": md})
@@ -351,6 +399,7 @@ def test_mermaid_page_loads_only_bundled_script(site):
         assert (page_dir / src).resolve().is_file()
 
 
+# Guarantee: When the config file is missing, codeview prints error:, exits non-zero, and does not create public/.
 def test_missing_config_stops_before_build(site):
     site.config.unlink()
     public, proc = site.build(check=False)
@@ -359,6 +408,7 @@ def test_missing_config_stops_before_build(site):
     assert not public.exists()
 
 
+# Guarantee: When the config is malformed, codeview prints error:, exits non-zero, and does not create public/.
 def test_broken_config_stops_before_build(site):
     site.write_config("[[roots]]\ngroup = 1\n")
     public, proc = site.build(check=False)
@@ -367,6 +417,7 @@ def test_broken_config_stops_before_build(site):
     assert not public.exists()
 
 
+# Guarantee: When an extension that cannot be loaded is configured, codeview prints its module name, exits non-zero, and does not create public/.
 def test_unknown_plugin_stops_before_build(site):
     site.write_config(site.config.read_text() + '\n[plugins]\nmodules = ["plugins.nope"]\n')
     public, proc = site.build(check=False)
@@ -375,6 +426,7 @@ def test_unknown_plugin_stops_before_build(site):
     assert not public.exists()
 
 
+# Guarantee: functions/_middleware.js returns 404 to requests whose host is *.pages.dev.
 def test_middleware_blocks_pages_dev(site):
     public, _ = site.build()
     js = (public.parent / "functions" / "_middleware.js").read_text()
@@ -422,6 +474,8 @@ def _assert_relative_and_resolvable(public):
     return checked
 
 
+# Guarantee: The href and src of pages written by the package, except external URLs and in-page anchors, are relative paths that do not start with /.
+# Guarantee: The relative paths in pages written by the package, resolved from the page location, point to files that exist in public/ (links to directories are written down to index.html).
 def test_links_are_relative_and_resolve(site):
     commit(
         site.home / "own" / "alpha",
@@ -443,6 +497,7 @@ def test_links_are_relative_and_resolve(site):
     assert re.search(r'<link rel=stylesheet href="style\.[0-9a-f]+\.css">', (public / "index.html").read_text())
 
 
+# Guarantee: Links starting with / in the HTML returned by an extension's side() or home() are also turned into relative paths.
 def test_extension_home_and_side_links_are_relative(site):
     (site.config.parent / "homesrc.py").write_text(HOMESRC)
     site.write_config(site.config.read_text() + '\n[plugins]\nmodules = ["homesrc"]\n')
@@ -495,6 +550,12 @@ README_LINKS = """# alpha
 """
 
 
+# Guarantee: In the body of Markdown rendered from a repo file, a relative link pointing to a file in the repo becomes a link to that file's page.
+# Guarantee: A link pointing to a file in the repo keeps its anchor from # onward.
+# Guarantee: A link pointing to a directory in the repo becomes a link to that directory's page (index.html).
+# Guarantee: A Markdown body link starting with / is resolved from the repo root.
+# Guarantee: Markdown body links are resolved from the location of the .md file, and point to the same target on the file page and in a README embedded in a directory page.
+# Guarantee: When a Markdown body link target has no page in the repo (not in HEAD, excluded, or outside the repo), it is not linked and only the text remains.
 def test_markdown_links_point_to_generated_pages(site):
     alpha = site.home / "own" / "alpha"
     commit(
@@ -535,6 +596,10 @@ def test_markdown_links_point_to_generated_pages(site):
     _assert_relative_and_resolvable(public)
 
 
+# Guarantee: A link pointing to a file in the repo keeps its anchor from # onward.
+# Guarantee: A Markdown body link starting with / is resolved from the repo root.
+# Guarantee: Markdown body links are resolved from the location of the .md file, and point to the same target on the file page and in a README embedded in a directory page.
+# Guarantee: When a Markdown body link target has no page in the repo (not in HEAD, excluded, or outside the repo), it is not linked and only the text remains.
 def test_markdown_links_resolve_from_md_location_in_subdirectory(site):
     # A subdirectory README points to the same targets on its file page and embedded in docs/index.html
     commit(
@@ -572,6 +637,11 @@ GITHUB_LINKS = """# alpha
 """
 
 
+# Guarantee: A GitHub URL pointing to the top of a scanned repo becomes a link to the repo's page.
+# Guarantee: A blob or tree GitHub URL becomes a link to the page of that file or directory when its ref matches the HEAD branch name.
+# Guarantee: A GitHub URL turned into a link to a page keeps its anchor from # onward.
+# Guarantee: A GitHub Issue URL becomes a link to that Issue's page only for an imported Issue of the same account as the document being read.
+# Guarantee: A GitHub URL with no matching page (another ref, a path not in HEAD, an Issue not imported, an Issue of another account, a Pull Request, and so on) stays an external URL.
 def test_github_urls_point_to_generated_pages(site):
     commit(site.home / "own" / "alpha", {"README.md": GITHUB_LINKS})
     public, _ = site.build()
@@ -641,6 +711,15 @@ def _imgs(page_path):
     return parser
 
 
+# Guarantee: Images with a target extension (.png .jpg .jpeg .gif .webp .ico .svg) that are not excluded and are 5 MiB or less are copied as is to public/<slug>/<path in repo>.
+# Guarantee: Excluded images and images over 5 MiB are not copied.
+# Guarantee: The page of an image file displays the image with <img>.
+# Guarantee: The page of an image over 5 MiB shows no image and shows Too large to display.
+# Guarantee: The page of an .svg file renders it as code.
+# Guarantee: In the body of Markdown rendered from a repo file, the src of ![]() and raw HTML <img> pointing to a copied image in the repo becomes a relative path to that image.
+# Guarantee: The base for resolving an image src and the handling of a leading / are the same as for links, pointing to the same target on the file page and in an embedded README.
+# Guarantee: A ![]() or <img> whose target image does not exist (not in HEAD, excluded, over 5 MiB, or outside the repo) becomes the text [alt] instead of an image.
+# Guarantee: A ![]() or <img> pointing to a URL outside the repo becomes the text [alt] instead of an image.
 def test_images_are_copied_and_shown(site):
     alpha = site.home / "own" / "alpha"
     for name, data in {
@@ -702,6 +781,8 @@ def test_images_are_copied_and_shown(site):
     _assert_relative_and_resolvable(public)
 
 
+# Guarantee: build --incremental rebuilds only the repos whose inputs changed since the previous --incremental.
+# Guarantee: The output of build --incremental is the same as that of a rebuild without it.
 def test_incremental_build_copies_images_like_full_build(site, tmp_path):
     alpha = site.home / "own" / "alpha"
     _build_incremental(site)
@@ -749,6 +830,8 @@ def _tree(public):
     }
 
 
+# Guarantee: The record of build --incremental is kept outside public/.
+# Guarantee: build --incremental ends without writing anything when none of the repos, Issues, and extension fingerprint() changed.
 def test_incremental_build_skips_when_nothing_changed(site):
     public, _ = _build_incremental(site)
     page = public / "beta" / "app.py.html"
@@ -760,6 +843,10 @@ def test_incremental_build_skips_when_nothing_changed(site):
     assert not any(p.name == ".codeview-build.json" for p in public.rglob("*"))
 
 
+# Guarantee: build --incremental rebuilds only the repos whose inputs changed since the previous --incremental.
+# Guarantee: build --incremental, when another repo that Markdown points to by GitHub URL changes, also rebuilds the repo that points to it.
+# Guarantee: The output of build --incremental is the same as that of a rebuild without it.
+# Guarantee: build --incremental leaves no pages of removed repos.
 def test_incremental_build_matches_full_build(site, tmp_path):
     _build_incremental(site)
     alpha = site.home / "own" / "alpha"
@@ -783,6 +870,10 @@ def test_incremental_build_matches_full_build(site, tmp_path):
     assert _tree(public) == _tree(_full_build_elsewhere(site, tmp_path / "3"))
 
 
+# Guarantee: The top left of the top page shows the generation time as built <time data-ts>.
+# Guarantee: The generation time takes the value of CODEVIEW_BUILT_AT when it is set.
+# Guarantee: The text of the generation time readable without JavaScript is YYYY-MM-DD HH:MM, and with JavaScript it is rewritten to a relative time.
+# Guarantee: The generation time is not shown on pages other than the top page.
 def test_index_shows_build_time_only_on_top(site):
     public, _ = site.build()
     index = (public / "index.html").read_text()
@@ -794,6 +885,7 @@ def test_index_shows_build_time_only_on_top(site):
     assert 'class="built"' not in (public / "beta" / "app.py.html").read_text()
 
 
+# Guarantee: The generation time is not derived from SOURCE_DATE_EPOCH.
 def test_build_time_ignores_source_date_epoch(site):
     # The nix develop shell sets SOURCE_DATE_EPOCH to a 1980 value
     site.env.pop("CODEVIEW_BUILT_AT")
@@ -818,6 +910,8 @@ def build(ctx):
 '''
 
 
+# Guarantee: build --incremental reuses repo pages when only an extension's fingerprint() changed.
+# Guarantee: build --incremental rewrites extension pages when only an extension's fingerprint() changed.
 def test_incremental_build_follows_plugin_fingerprint(site):
     (site.config.parent / "fp.py").write_text(FP_PLUGIN)
     site.write_config(site.config.read_text() + '\n[plugins]\nmodules = ["fp"]\n')
@@ -832,6 +926,7 @@ def test_incremental_build_follows_plugin_fingerprint(site):
     assert (public / "fp.html").read_text() == "2"
 
 
+# Guarantee: build --incremental rebuilds a repo whose location changed.
 def test_incremental_build_follows_repo_location(site, tmp_path):
     site.write_config(site.config.read_text().replace(f'children = "{site.home}/own"', 'children = "~/own"'))
     _build_incremental(site)
@@ -843,6 +938,7 @@ def test_incremental_build_follows_repo_location(site, tmp_path):
     assert "alpha: unchanged" not in err and "beta: unchanged" in err
 
 
+# Guarantee: build --incremental rebuilds a repo whose owning account changed.
 def test_incremental_build_follows_account(site):
     _build_incremental(site)
     git(site.home / "own" / "alpha", "remote", "set-url", "origin", "github-work:org/alpha.git")
@@ -850,6 +946,7 @@ def test_incremental_build_follows_account(site):
     assert "alpha: unchanged" not in err and "beta: unchanged" in err
 
 
+# Guarantee: build --incremental rebuilds all repos when the package code changed.
 def test_incremental_build_follows_code(site, tmp_path):
     root = tmp_path / "code"
     shutil.copytree(Path(site.env["PYTHONPATH"]) / "codeview", root / "codeview",
@@ -862,6 +959,7 @@ def test_incremental_build_follows_code(site, tmp_path):
     assert "build skipped" not in err
 
 
+# Guarantee: build --incremental rebuilds all repos when a setting other than [scan.repos] changed.
 def test_incremental_build_follows_other_config(site):
     _build_incremental(site)
     site.write_config(site.config.read_text().replace('skip_exts = [".png"]', 'skip_exts = [".png", ".txt"]'))

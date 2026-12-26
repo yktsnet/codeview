@@ -36,6 +36,13 @@ def _use_source(site, module: str) -> None:
     site.write_config(text + f'\n[plugins]\nmodules = ["{module}"]\n\n[plugins.{module}]\nlabel = "ok"\n')
 
 
+# Guarantee: When an extension module placed next to the config file is listed in an account's issues, the Issues returned by its issues(ctx, account, repos) appear in the list and pages.
+# Guarantee: An extension can read the [plugins.<name>] table through ctx.options.
+# Guarantee: Among the waits of an Issue returned by an extension, a dependency on an Issue in the list appears on the Issue page as waits on <repo> #<number>.
+# Guarantee: The waits entry shown for an Issue returned by an extension is a link to the page of the awaited Issue.
+# Guarantee: Among the waits of an Issue returned by an extension, a dependency on an Issue not in the list is not shown.
+# Guarantee: Unless an extension sets trusted, the HTML in an Issue body is escaped.
+# Guarantee: The page of a file listed in the targets of an Issue returned by an extension shows a link to that Issue.
 def test_issue_source_next_to_config(site):
     (site.config.parent / "extsrc.py").write_text(SOURCE)
     _use_source(site, "extsrc")
@@ -56,6 +63,7 @@ def test_issue_source_next_to_config(site):
     assert "../issues/me/alpha/1.html" in (public / "alpha" / "main.py.html").read_text()
 
 
+# Guarantee: Listing in an account's issues a module that is not in [plugins] modules prints error:, exits non-zero, and does not create public/.
 def test_issue_source_must_be_listed_plugin(site):
     site.write_config(
         site.config.read_text().replace('groups = ["own"]\n', 'groups = ["own"]\nissues = "extsrc"\n')
@@ -66,6 +74,7 @@ def test_issue_source_must_be_listed_plugin(site):
     assert not public.exists()
 
 
+# Guarantee: If an extension listed in issues has no issues(), codeview prints no issues(), exits non-zero, and does not create public/.
 def test_issue_source_needs_issues_function(site):
     (site.config.parent / "noissues.py").write_text("def css(ctx):\n    return ''\n")
     _use_source(site, "noissues")
@@ -75,6 +84,7 @@ def test_issue_source_needs_issues_function(site):
     assert not public.exists()
 
 
+# Guarantee: With three or more [[accounts]], codeview exits non-zero with an error containing 1 to 2, and does not create public/.
 def test_at_most_two_accounts(site):
     site.write_config(
         site.config.read_text()
@@ -92,6 +102,7 @@ def test_at_most_two_accounts(site):
     assert not public.exists()
 
 
+# Guarantee: Writing gh_config_dir in an account whose issues is not github makes codeview exit non-zero.
 def test_gh_config_dir_only_for_github(site):
     site.write_config(
         site.config.read_text().replace(
@@ -105,6 +116,7 @@ def test_gh_config_dir_only_for_github(site):
     assert "gh_config_dir" in proc.stderr
 
 
+# Guarantee: build --incremental, when the targets of an Issue returned by an extension change, rebuilds the pages of that repo even if the repo HEAD is the same.
 def test_incremental_build_follows_issue_targets(site):
     # If a plugin Issue's targets change, rebuild that repo's pages even with the same HEAD
     (site.config.parent / "extsrc.py").write_text(SOURCE)
