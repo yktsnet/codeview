@@ -88,7 +88,7 @@ def _state(site, tmp_path) -> Path:
     return tmp_path / "cache" / "codeview" / "publish-state"
 
 
-# Guarantee: publish does not look at changes in repos of an account with check_every_hours until the interval has passed since it last looked at that account.
+# Guarantee: publish does not look at changes in repos of an account with check_every_hours until the interval minus 5 minutes has passed since it last looked at that account.
 # Guarantee: publish, allowing for startup drift of scheduled runs, looks at an account with check_every_hours once a time 5 minutes shorter than the interval has passed, and publishes if there is a change.
 # Guarantee: publish publishes changes of an account without an interval on the next run.
 def test_publish_checks_account_at_its_interval(site, tmp_path):

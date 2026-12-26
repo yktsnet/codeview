@@ -362,6 +362,7 @@ def _cache(site) -> Path:
     return Path(site.env["XDG_CACHE_HOME"]) / "codeview" / "sessions"
 
 
+# Guarantee: A second generation reuses the page of a session whose content is unchanged without calling show, but reads again a session whose previous show failed.
 def test_second_build_reuses_unchanged_pages(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -375,6 +376,7 @@ def test_second_build_reuses_unchanged_pages(site, ccreel):
 
 
 # Guarantee: The page of an updated session is rebuilt.
+# Guarantee: show is called again only when the session was updated or its previous show failed.
 def test_updated_session_is_rebuilt(site, ccreel):
     _use_sessions(site)
     site.build()
@@ -390,6 +392,7 @@ def test_updated_session_is_rebuilt(site, ccreel):
 
 
 # Guarantee: The page of a session whose Issue state changed is rebuilt.
+# Guarantee: show is called again only when the session was updated or its previous show failed.
 def test_issue_link_follows_issue_state(site, ccreel):
     _use_sessions(site)
     site.build()
@@ -405,6 +408,7 @@ def test_issue_link_follows_issue_state(site, ccreel):
 
 
 # Guarantee: When only the session pages are rebuilt because the Issue state or the package code changed, the cached show output is used.
+# Guarantee: show is called again only when the session was updated or its previous show failed.
 def test_rebuilt_page_reuses_cached_show(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
