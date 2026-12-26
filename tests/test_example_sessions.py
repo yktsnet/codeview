@@ -123,6 +123,11 @@ def _page(public: Path, session: dict) -> str:
     return (public / "sessions" / f"{session['id']}.html").read_text()
 
 
+# Guarantee: The sessions example extension calls ccreel list --json --limit 0 --since <days>d --config-dir <dir> for each of the config_dirs in [plugins.sessions].
+# Guarantee: The sessions example extension merges the lists of all config dirs and writes them newest first to public/sessions/index.html.
+# Guarantee: The sessions example extension writes the transcript of each session from ccreel show <id> --json to public/sessions/<id>.html.
+# Guarantee: A session transcript page shows the text of the prompts and responses.
+# Guarantee: A session transcript page shows the ccreel resume <id> line.
 def test_list_and_session_pages(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -140,6 +145,7 @@ def test_list_and_session_pages(site, ccreel):
     assert any(c.startswith(f"show {_first()} --json ") for c in calls)
 
 
+# Guarantee: A session transcript page renders the response Markdown without emitting raw HTML or <script>.
 def test_reply_markdown_is_safe(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -149,6 +155,8 @@ def test_reply_markdown_is_safe(site, ccreel):
     assert "<script>alert(1)</script>" not in page
 
 
+# Guarantee: If the issue of a session points to an Issue in the list, it is made a link to that Issue's page, ignoring leading zeros.
+# Guarantee: If the repo of a session is a scanned repo, the session page links to the repo's page.
 def test_links_to_issue_and_repo(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -162,6 +170,8 @@ def test_links_to_issue_and_repo(site, ccreel):
     assert 'href="../beta/index.html"' in other
 
 
+# Guarantee: When the issue of a session points to an Issue not in the list, it is not made a link.
+# Guarantee: When the repo of a session is not among the scan targets, it is not made a link.
 def test_unlinked_when_issue_or_repo_is_missing(site, ccreel):
     # An Issue number not in the list is plain text. A repo outside the scan is not linked
     rows = [dict(SESSIONS[0], issue="9"), dict(SESSIONS[1], repo="elsewhere", issue="2")]
@@ -174,6 +184,7 @@ def test_unlinked_when_issue_or_repo_is_missing(site, ccreel):
     assert "<span>#2</span>" in other and "../elsewhere/" not in other and 'class="k">Repo<' not in other
 
 
+# Guarantee: A session whose show failed still gets a transcript page, which shows Could not read this session.
 def test_unreadable_session_still_gets_a_page(site, ccreel):
     _use_sessions(site)
     public, proc = site.build()
@@ -183,6 +194,8 @@ def test_unreadable_session_still_gets_a_page(site, ccreel):
     assert f"ccreel show {SESSIONS[1]['id']} failed" in proc.stderr
 
 
+# Guarantee: The sessions example extension puts a link to sessions and the count in the left menu of the top page.
+# Guarantee: The sessions example extension does not show session titles on the top page.
 def test_top_menu_links_sessions_without_titles(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -192,6 +205,7 @@ def test_top_menu_links_sessions_without_titles(site, ccreel):
     assert "最初の作業" not in top and "別の相談" not in top
 
 
+# Guarantee: The sessions example extension calls ccreel list --json --limit 0 --since <days>d --config-dir <dir> for each of the config_dirs in [plugins.sessions].
 def test_passes_config_dir_and_period(site, ccreel):
     _use_sessions(site, '\n[plugins.sessions]\nconfig_dirs = ["~/.claude-x"]\ndays = 7\n')
     public, _ = site.build()
@@ -203,6 +217,8 @@ def test_passes_config_dir_and_period(site, ccreel):
     assert ".claude-x" not in (public / "sessions" / "index.html").read_text()
 
 
+# Guarantee: The sessions example extension merges the lists of all config dirs and writes them newest first to public/sessions/index.html.
+# Guarantee: The sessions example extension writes the transcript of each session from ccreel show <id> --json to public/sessions/<id>.html.
 def test_merges_config_dirs(site, ccreel):
     work = {
         "id": "cccc3333-0000-0000-0000-000000000000",
@@ -226,6 +242,7 @@ def test_merges_config_dirs(site, ccreel):
     assert (public / "sessions" / f"{work['id']}.html").is_file()
 
 
+# Guarantee: When list fails for some config dirs, the sessions example extension prints a warning, skips them, and does not stop generation.
 def test_build_survives_one_failing_config_dir(site, ccreel):
     _use_sessions(site, '\n[plugins.sessions]\nconfig_dirs = ["~/.claude", "~/.claude-broken"]\n')
     (ccreel / "list-.claude-broken.jsonl").write_text("not json\n")
@@ -243,11 +260,13 @@ def _assert_build_stops(site, *reasons: str) -> None:
     assert not (Path(site.env["CODEVIEW_OUT"]) / "public").exists()
 
 
+# Guarantee: When list fails for every config dir (including when ccreel is missing), codeview build prints error: and the reason for each config dir, exits non-zero, and does not create public/.
 def test_build_stops_without_ccreel(site, ccreel):
     _use_sessions(site, '\n[plugins.sessions]\nccreel = "/nonexistent/ccreel"\n')
     _assert_build_stops(site, "~/.claude", "/nonexistent/ccreel")
 
 
+# Guarantee: When list fails for every config dir (including when ccreel is missing), codeview build prints error: and the reason for each config dir, exits non-zero, and does not create public/.
 def test_build_stops_when_every_list_fails(site, ccreel):
     _use_sessions(site, '\n[plugins.sessions]\nconfig_dirs = ["~/.claude", "~/.claude-broken"]\n')
     (ccreel / "list.jsonl").unlink()
@@ -256,6 +275,7 @@ def test_build_stops_when_every_list_fails(site, ccreel):
     _assert_build_stops(site, "~/.claude: no session", "~/.claude-broken: ")
 
 
+# Guarantee: If a line of list lacks any of id, repo, title, prompts, started, or updated, it is treated as a failure of list for that config dir.
 @pytest.mark.parametrize("field", ["id", "repo", "title", "prompts", "started", "updated"])
 def test_build_stops_when_a_list_row_lacks_a_field(site, ccreel, field):
     row = {k: v for k, v in SESSIONS[0].items() if k != field}
@@ -264,6 +284,7 @@ def test_build_stops_when_a_list_row_lacks_a_field(site, ccreel, field):
     _assert_build_stops(site, "~/.claude", f"'{field}'")
 
 
+# Guarantee: When list succeeds with zero entries, the sessions example extension does not stop, and generation ends without writing session pages.
 def test_build_with_empty_list_is_not_an_error(site, ccreel):
     (ccreel / "list.jsonl").write_text("")
     _use_sessions(site)
@@ -272,6 +293,7 @@ def test_build_with_empty_list_is_not_an_error(site, ccreel):
     assert not (public / "sessions").exists()
 
 
+# Guarantee: When list fails for every config dir, codeview publish --if-changed exits non-zero without pushing.
 def test_publish_if_changed_does_not_push_when_list_fails(site, ccreel, tmp_path):
     remote = tmp_path / "remote.git"
     subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True)
@@ -283,6 +305,7 @@ def test_publish_if_changed_does_not_push_when_list_fails(site, ccreel, tmp_path
     assert git(remote, "branch", "--list", "deploy") == ""
 
 
+# Guarantee: If [plugins.sessions] has a key other than ccreel, config_dirs, days, and every_hours, or a type error, codeview prints error: and exits non-zero.
 @pytest.mark.parametrize(
     "extra, message",
     [
@@ -300,6 +323,7 @@ def test_rejects_bad_options(site, ccreel, extra, message):
     assert "error:" in proc.stderr and message in proc.stderr
 
 
+# Guarantee: The fingerprint() of the sessions example extension rounds the latest update time to every_hours buckets, and does not change on updates within a bucket.
 def test_fingerprint_moves_only_across_windows(site, ccreel):
     _use_sessions(site)
 
@@ -316,6 +340,7 @@ def test_fingerprint_moves_only_across_windows(site, ccreel):
     assert at("2026-03-01T01:00:00Z") != at("2026-03-01T01:00:00Z", older="2026-03-05T00:00:00Z")
 
 
+# Guarantee: The fingerprint() of the sessions example extension rounds the latest update time to every_hours buckets, and does not change on updates within a bucket.
 def test_fingerprint_follows_every_hours(site, ccreel):
     _use_sessions(site, "\n[plugins.sessions]\nevery_hours = 24\n")
     (ccreel / "list.jsonl").write_text(json.dumps(dict(SESSIONS[0], updated="2026-03-01T03:10:00Z")) + "\n")
@@ -337,6 +362,7 @@ def _cache(site) -> Path:
     return Path(site.env["XDG_CACHE_HOME"]) / "codeview" / "sessions"
 
 
+# Guarantee: A second generation reuses the page of a session whose content is unchanged without calling show, but reads again a session whose previous show failed.
 def test_second_build_reuses_unchanged_pages(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -349,6 +375,8 @@ def test_second_build_reuses_unchanged_pages(site, ccreel):
     assert "sessions: 2 pages (1 rebuilt, 1 fetched)" in proc.stderr
 
 
+# Guarantee: The page of an updated session is rebuilt.
+# Guarantee: show is called again only when the session was updated or its previous show failed.
 def test_updated_session_is_rebuilt(site, ccreel):
     _use_sessions(site)
     site.build()
@@ -363,6 +391,8 @@ def test_updated_session_is_rebuilt(site, ccreel):
     assert "追記した発言" in _page(public, SESSIONS[0])
 
 
+# Guarantee: The page of a session whose Issue state changed is rebuilt.
+# Guarantee: show is called again only when the session was updated or its previous show failed.
 def test_issue_link_follows_issue_state(site, ccreel):
     _use_sessions(site)
     site.build()
@@ -377,6 +407,8 @@ def test_issue_link_follows_issue_state(site, ccreel):
     assert "<span>#1</span>" in page
 
 
+# Guarantee: When only the session pages are rebuilt because the Issue state or the package code changed, the cached show output is used.
+# Guarantee: show is called again only when the session was updated or its previous show failed.
 def test_rebuilt_page_reuses_cached_show(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -395,6 +427,7 @@ def test_rebuilt_page_reuses_cached_show(site, ccreel):
     assert "(2 rebuilt, 1 fetched)" in proc.stderr
 
 
+# Guarantee: The cache of a session that disappeared from the list is deleted.
 def test_expired_sessions_leave_the_cache(site, ccreel):
     _use_sessions(site)
     site.build()
@@ -407,6 +440,7 @@ def test_expired_sessions_leave_the_cache(site, ccreel):
     assert _first() not in json.loads((_cache(site) / "index.json").read_text())
 
 
+# Guarantee: The left list of a session page shows no counts.
 def test_session_page_side_has_no_counts(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()
@@ -418,6 +452,7 @@ def test_session_page_side_has_no_counts(site, ccreel):
 _LINK = re.compile(r"""<[^>]+?\s(?:href|src)="([^"]*)\"""")
 
 
+# Guarantee: The href and src of pages generated by the sessions example extension are relative paths, like those of package pages, and point to targets that exist in public/.
 def test_links_are_relative_and_resolve(site, ccreel):
     _use_sessions(site)
     public, _ = site.build()

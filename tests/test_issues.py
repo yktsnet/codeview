@@ -17,6 +17,9 @@ class _Links(HTMLParser):
         self.found += [v for k, v in attrs if k in ("href", "src") and v]
 
 
+# Guarantee: A GitHub Issue page shows the body and the comments.
+# Guarantee: The comments on a GitHub Issue page are ordered oldest first.
+# Guarantee: A GitHub Issue page shows no link to a GitHub URL.
 def test_github_issue_page_comments_oldest_first(site):
     public, _ = site.build()
     page = (public / "issues" / "work" / "beta" / "7.html").read_text()
@@ -26,6 +29,7 @@ def test_github_issue_page_comments_oldest_first(site):
     assert "github.com/org" not in page
 
 
+# Guarantee: The back link, left list, and CSS of an Issue page point by relative paths to files that exist in public/.
 def test_issue_pages_link_relatively(site):
     public, _ = site.build()
     page = (public / "issues" / "work" / "beta" / "7.html").read_text()
@@ -44,6 +48,8 @@ def test_issue_pages_link_relatively(site):
             assert (page_path.parent / link.split("#")[0]).resolve().is_file(), f"{page_path}: {link}"
 
 
+# Guarantee: A GitHub Issue page shows no link to a GitHub URL.
+# Guarantee: A GitHub URL in a GitHub Issue body, when it corresponds to a generated page (by the same rules as Markdown bodies; Issues only of the same account), becomes a link to that page.
 def test_github_urls_in_issue_body_point_to_generated_pages(site):
     body = (
         "[file](https://github.com/org/beta/blob/main/app.py) "
@@ -65,6 +71,7 @@ def test_github_urls_in_issue_body_point_to_generated_pages(site):
     assert "other account" in page_path.read_text()
 
 
+# Guarantee: Raw HTML in a GitHub Issue body and comments is escaped, not emitted as tags.
 def test_github_raw_html_is_escaped(site):
     public, _ = site.build()
     page = (public / "issues" / "work" / "beta" / "7.html").read_text()
@@ -75,6 +82,9 @@ def test_github_raw_html_is_escaped(site):
     assert "&lt;img src=x" in page
 
 
+# Guarantee: When fetching Issues of one repo fails, build does not stop, and the Issue list shows fetch failed: <repo>.
+# Guarantee: A repo whose Issue fetch failed is also printed to standard error.
+# Guarantee: When fetching Issues of one repo fails, the Issues of other repos still appear in the Issue list.
 def test_github_fetch_failure_does_not_stop_build(site):
     public, proc = site.build()
     listing = (public / "issues" / "work" / "index.html").read_text()
@@ -83,6 +93,8 @@ def test_github_fetch_failure_does_not_stop_build(site):
     assert "fetch failed: gamma" in proc.stderr
 
 
+# Guarantee: The Issue lists are separated per account.
+# Guarantee: For repos of an account with gh_config_dir set, gh is called with that config dir.
 def test_two_accounts_use_their_own_gh_config(site):
     public, _ = site.build()
     assert "alpha の問い" in (public / "issues" / "me" / "index.html").read_text()
@@ -92,6 +104,8 @@ def test_two_accounts_use_their_own_gh_config(site):
     assert calls["beta"].endswith("/.config/gh-work")
 
 
+# Guarantee: For an account with issues = "none" set, gh is not called.
+# Guarantee: The Issue pages (/issues/<account>/) of an account with issues = "none" set are not created, and do not appear in the left menu of the top page or the Issue screen.
 def test_issues_none_skips_disabled_account(site):
     site.write_config(
         site.config.read_text().replace(
@@ -112,6 +126,8 @@ def test_issues_none_skips_disabled_account(site):
     assert "../me/" not in work_page
 
 
+# Guarantee: For an account with issues = "none" set, gh is not called.
+# Guarantee: When every account has issues = "none", public/issues/ is not created and the issues heading does not appear in the left menu of the top page.
 def test_issues_none_for_all_accounts_omits_issues_section(site):
     text = site.config.read_text()
     text = text.replace('groups = ["own"]\n', 'groups = ["own"]\nissues = "none"\n')
