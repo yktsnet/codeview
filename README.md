@@ -7,10 +7,10 @@
 Turns your local git repositories and their GitHub issues into static HTML, and serves them through Cloudflare Pages + Access as a code browser only you can read.
 
 - **Read every repo in one place**: your local repos listed by root, with the code highlighted
-- **HTML documents render in place**: a `.html` file in a repo is shown rendered, with its source on the same page. Its scripts run in a sandbox, cut off from codeview. The frame grows to fit its content, so a phone scrolls the page as one
+- **HTML documents render in place**: a `.html` file in a repo is shown rendered, with its source on the same page. Its scripts run in a sandbox, cut off from codeview. The frame grows to fit its content, so even a phone has a single scroll
 - **All issues in one place too**: open issues from every repo in a single list
 - **Multiple GitHub accounts**: pull issues from separate accounts, such as personal and work, and keep them apart
-- **Light on a phone**: static HTML that reads without JavaScript, so it opens quickly while you're away
+- **Light on a phone**: static HTML that's readable without JavaScript, so it opens quickly when you're out
 - **Extensible**: a single Python module can add your own pages or an issue source. A bundled example shows Claude Code session history ([Extensions](#extensions))
 
 <p>
@@ -53,7 +53,7 @@ codeview serve   # check it at http://localhost:8787
 
 `codeview build --incremental` rebuilds only the repositories whose inputs changed since the last `--incremental` run. The output is the same as a full rebuild, and if nothing changed it writes nothing. The record of the last inputs is kept in `.codeview-build.json` next to `public/`.
 
-No server is needed: open `public/index.html` in a browser and it reads as is (links are relative). Links in pages an extension writes in `build()` are the extension's responsibility.
+No server is needed: you can read the output by opening `public/index.html` in a browser (links are relative). Links in pages that an extension writes in `build()` are up to the extension, including whether they're relative.
 
 That is enough to read locally. To read over the internet, continue to [Publishing](#publishing) below.
 
@@ -96,7 +96,7 @@ gh_config_dir = "~/.config/gh-work"   # config dir where you ran gh auth login w
 
 The core outputs only code and issues. Anything else comes from the Python modules listed in `[plugins] modules`. Place them in the same directory as the config file. If loading fails, codeview stops before generating anything.
 
-An extension has only the functions it needs from the following.
+An extension defines only the functions it needs from this list.
 
 | Function | Role |
 |---|---|
@@ -125,7 +125,7 @@ days = 14   # how far back to show (default 30)
 A `sessions` entry appears in the left menu of the top page, and each session page links to its issue and repository. The available keys are described at the top of `sessions.py`.
 
 <p>
-  <img src="docs/screenshots/sessions.png" alt="A session page. Under the title, repository, issue number and branch sit the resume command and the prompts and replies, turn by turn" width="640">
+  <img src="docs/screenshots/sessions.png" alt="A session page. The title, repository, issue number, and branch, followed by the resume command and the prompts and replies turn by turn" width="640">
 </p>
 
 ## Publishing
@@ -172,7 +172,7 @@ Prerequisites:
 - Your GitHub account is connected to Cloudflare Pages and can read the publishing repository
 - The API token can edit Pages, DNS and Access (apps and policies)
 
-`cf-setup` allows only the email address from `git config user.email`. Check the points it prints at the end (it asks you to log in, `*.pages.dev` returns 404, the site is readable after login) in a private window before using it.
+`cf-setup` allows only the email address from `git config user.email`. Before using the site, run the checks it prints at the end in a private window: the site asks you to log in, `*.pages.dev` returns 404, and you can read the site after logging in.
 
 `<project>.pages.dev` cannot be protected by Access. The `functions/_middleware.js` written by build blocks it by returning 404 for requests to that host.
 
@@ -180,8 +180,8 @@ Prerequisites:
 
 - Only each repository's HEAD is read. Uncommitted changes, history, branches, tags and diffs are not shown
 - Files over 512 KiB and binary files are not shown, except images up to 5 MiB
-- Only Cloudflare Pages + Access is assumed as the host. The output is static files and can go elsewhere, but `cf-setup` and `_middleware.js` are for Cloudflare
-- Cloudflare Pages allows 20,000 files per deployment. build warns when over it, and `publish` stops without pushing
+- Cloudflare Pages + Access is the only intended host. The output is static files and can go elsewhere, but `cf-setup` and `_middleware.js` are for Cloudflare
+- Cloudflare Pages allows 20,000 files per deployment. `build` warns above that, and `publish` stops without pushing
 - Up to two accounts
 
 The externally visible behavior pinned by tests is listed in the [guarantee list](docs/guarantees.md), generated from the `Guarantee:` comments right before the tests.
@@ -189,8 +189,8 @@ The externally visible behavior pinned by tests is listed in the [guarantee list
 ## Design Decisions
 
 - **The publish branch is recreated every time.** Nearly every generated file changes on each run, so accumulating history would make the repository grow without bound
-- **Generation runs locally.** What it reads is your local repositories, so it does not run in CI. A push stays an ordinary push, and publishing happens only when you run `publish`
-- **GitHub text is not trusted.** Other people's writing is rendered inside your own Access, so raw HTML and scripts are not output. Only an extension's issue source can allow raw HTML with `trusted`
+- **Generation runs locally.** It reads your local repositories, so it does not run in CI. A push stays an ordinary push, and publishing happens only when you run `publish`
+- **GitHub text is not trusted.** Text that other people wrote is rendered behind your own Access, so codeview doesn't output its raw HTML or scripts. Only an extension's issue source can allow raw HTML with `trusted`
 - **The core holds no user values.** Scan targets, accounts and the publish target live in `codeview.toml` in the user's repository; the core holds only the generator
 
 ## Local Development

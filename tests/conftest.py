@@ -1,7 +1,7 @@
 """Create sample repos, config and a fake gh in a temporary directory and run the generator in a subprocess.
 
 The generator caches config and plugins in-process, so call it in a separate process per case.
-The config lives inside a git repo (the published one), and `codeview` runs there.
+The config lives inside a git repo (the publishing one), and `codeview` runs there.
 """
 
 from __future__ import annotations
@@ -200,7 +200,7 @@ def site(tmp_path: Path) -> Site:
     config = tmp_path / "site" / "codeview.toml"
     make_repo(config.parent, {"codeview.toml": textwrap.dedent(CONFIG).format(home=home)})
 
-    # A leaked terminal GH_CONFIG_DIR would apply to calls for accounts without gh_config_dir
+    # A GH_CONFIG_DIR leaking from the terminal would apply to calls for accounts without gh_config_dir
     env = {
         **{k: v for k, v in os.environ.items() if k != "GH_CONFIG_DIR"},
         "HOME": str(home),

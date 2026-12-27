@@ -1,9 +1,9 @@
-"""Create the Cloudflare Pages project, custom domain and Access, once.
+"""Create the Cloudflare Pages project, custom domain, and Access. Run once.
 
     codeview cf-setup code.example.net [--project NAME]
 
 Pages watches the publish branch of the `[publish]` remote (GitHub) in the config. The project name
-defaults to that repo's name. Not used for daily publishing (a `codeview publish` push alone deploys).
+defaults to that repo's name. Daily publishing doesn't need this: the `codeview publish` push deploys.
 See codeview/cloudflare.py for how to pass credentials.
 """
 

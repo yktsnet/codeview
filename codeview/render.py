@@ -1,4 +1,4 @@
-"""render — Syntax highlighting and Markdown/Mermaid rendering."""
+"""render: Syntax highlighting and Markdown/Mermaid rendering."""
 
 from __future__ import annotations
 
@@ -81,10 +81,10 @@ def is_html(path: str) -> bool:
     return path.lower().endswith((".html", ".htm"))
 
 
-# Content height cannot be measured from outside the sandbox, so the inside sends it to the parent.
-# Numbers only.
-# It is appended at the end, so a file ending in an unclosed <script> or <!-- swallows it and keeps
-# the CSS height
+# The parent cannot measure the content height inside the sandbox, so the content sends it.
+# It sends only a number.
+# It is appended at the end, so a file ending in an unclosed <script> or <!-- swallows it, and the
+# frame keeps the default CSS height
 HTML_FIT_SCRIPT = (
     "<script>(()=>{let last=0;const send=()=>{"
     # scrollHeight never drops below the frame height, so when nothing overflows, shrink to the
@@ -103,7 +103,7 @@ def render_html_page(path: str, data: bytes) -> tuple[str, str | None]:
     """Return an iframe of the rendered HTML and the collapsed source.
 
     Without allow-same-origin, scripts inside get an opaque origin and cannot reach
-    codeview cookies or the parent page. `HTML_FIT_SCRIPT`, which reports the height to the parent,
+    codeview's cookies or the parent page. `HTML_FIT_SCRIPT`, which reports the height to the parent,
     is appended to the content, and the parent (FILE_SCRIPT) grows the iframe to fit.
     """
     text = data.decode("utf-8", "replace")
@@ -127,7 +127,7 @@ def _is_github(host: str) -> bool:
 
 
 class _Sanitize(Treeprocessor):
-    """Turn images into text, and unsafe links and links to GitHub into non-link text."""
+    """Turn images into text, and unsafe links and links to GitHub into plain text."""
 
     def run(self, root):
         for el in root.iter():
@@ -143,7 +143,7 @@ class _Sanitize(Treeprocessor):
 
     @staticmethod
     def _keep(href: str) -> bool:
-        # Browsers ignore control characters and spaces, so strip them before judging
+        # Browsers ignore control characters and spaces, so strip them before checking
         parts = urlsplit(re.sub(r"[\x00-\x20]", "", href))
         if parts.scheme.lower() not in _LINK_SCHEMES:
             return False
@@ -154,8 +154,8 @@ class _Sanitize(Treeprocessor):
 class LinkContext:
     """What is needed to point relative links in a repo's Markdown at the generated pages.
 
-    md_path is the in-repo path of the `.md` being read. Resolve against it, not the displaying
-    page's location.
+    md_path is the in-repo path of the `.md` being read. Resolve against it, not the location of the
+    page that displays it.
     files and dirs are the in-repo paths of files and directories that become pages (root directory is "").
     """
 
@@ -180,9 +180,8 @@ class LinkContext:
         return target
 
     def resolve(self, href: str) -> str | None:
-        """Return the in-site absolute path for a link to an in-repo page. External and anchor links
-        keep href;
-        targets without a page give None."""
+        """Return the site-absolute path for a link to a page in the repo. External and anchor
+        links are returned as is; targets without a page give None."""
         parts = urlsplit(href.strip())
         if parts.scheme or parts.netloc or not parts.path:
             return href
@@ -198,8 +197,8 @@ class LinkContext:
         return None
 
     def resolve_image(self, src: str) -> str | None:
-        """Return the in-site absolute path for a src naming a copied image, else None (including
-        outside URLs)."""
+        """Return the site-absolute path if src names a copied image, else None (including URLs
+        outside the repo)."""
         parts = urlsplit(src.strip())
         if parts.scheme or parts.netloc or not parts.path:
             return None
@@ -213,7 +212,7 @@ class LinkContext:
 class GitHubRepo:
     slug: str
     account: str | None
-    # The output is this branch's HEAD. URLs to other refs may differ in content, so do not redirect them
+    # Pages are built from this branch's HEAD. URLs to other refs may differ in content, so keep them
     branch: str | None
     files: frozenset[str]
     dirs: frozenset[str]
@@ -231,7 +230,7 @@ class GitHubLinks:
     issues: dict[tuple[str, str], tuple[str, str]]
 
     def resolve(self, href: str, account: str | None) -> str | None:
-        """Return the in-site absolute path of the matching page, or None.
+        """Return the site-absolute path of the matching page, or None.
 
         Issues are linked only within the same account.
         """
@@ -273,7 +272,7 @@ class _ResolveLinks(Treeprocessor):
     """Point links that match generated pages at those pages.
 
     GitHub URLs are looked up in github. With links, also resolve relative links into the repo,
-    and turn targets without a page into non-link text.
+    and turn targets without a page into plain text.
     """
 
     def __init__(
@@ -479,7 +478,7 @@ def render_markdown(
                 "linenums": False,
                 "guess_lang": False,
             },
-            # The default slugify drops Japanese and yields ids like `_1`, so keep the characters
+            # The default slugify drops Japanese and yields ids like `_1`, so use one that keeps it
             **({} if safe else {"toc": {"slugify": slugify_unicode}}),
         },
     )
@@ -512,7 +511,7 @@ def render_markdown(
 
     # Load the bundled mermaid written by build.py. A classic script, so it works over file:// too.
     # layout-elk ships only as ESM, so it is bundled as an IIFE, appended to the same file and exposed
-    # as mermaidLayoutElk. As on GitHub, lay out with ELK keeping the written order
+    # as mermaidLayoutElk. As on GitHub, ELK does the layout and keeps the written order
     from codeview import build
 
     script = (

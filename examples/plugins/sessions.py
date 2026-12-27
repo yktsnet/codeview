@@ -15,8 +15,8 @@ generating.
 Settings are in `[plugins.sessions]`:
     ccreel       ccreel command (default "ccreel"). Give a path if the scheduled run's PATH lacks it
     config_dirs  config dirs to read (default ["~/.claude"])
-    days         period to include: updated within this many days (default 30)
-    every_hours  interval at which the publish hash changes (default 3)
+    days         include sessions updated within this many days (default 30)
+    every_hours  how often, in hours, the publish hash may change (default 3)
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ FILTER_SCRIPT = r"""
   const none = document.getElementById('none');
   const day = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
   const today = day(Date.now());
-  // As in fzf, a hit is when the word's characters appear in this order
+  // Match as fzf does: the word's characters must appear in order
   const fuzzy = (hay, needle) => {
     let i = 0;
     for (const c of hay) if (c === needle[i] && ++i === needle.length) return true;
@@ -128,9 +128,9 @@ COPY_SCRIPT = r"""
 </script>
 """
 
-# Transcript pages and the ccreel show output behind them are cached outside public/ and reused. The package
-# empties public/ on every build. Calling ccreel is the slow part, so even when pages are remade (package or
-# plugin code changed, etc.), the output is not reread unless the session changed
+# Transcript pages and the ccreel show output they come from are cached outside public/, which the package
+# empties on every build. ccreel calls are the slow part, so even when pages are remade (because package or
+# plugin code changed, for example), unchanged sessions are not read again
 CACHE_INDEX = "index.json"
 SHOW_ARGS = ("--json", "--max-chars", "20000", "--max-total", "0")
 
@@ -225,7 +225,7 @@ def _sessions(ctx) -> list[dict]:
 
 
 def _dir_label(ctx, r: dict) -> str | None:
-    """Name showing where a session comes from, only when there are multiple config dirs."""
+    """Name of the config dir a session came from, or None unless there are several."""
     if len(_opts(ctx)["config_dirs"]) < 2:
         return None
     return Path(r["config_dir"]).name
@@ -250,8 +250,8 @@ def _time(ts: int) -> str:
 
 
 def _issue_href(public: Path, repo: str, num: str) -> str | None:
-    """Issue page written by the source plugin. Numbers compare ignoring leading zeros. Closed
-    Issues have none."""
+    """Issue page written by the source plugin, matching numbers without leading zeros. Closed
+    Issues have no page."""
     for page in sorted(public.glob(f"issues/*/{repo}/*.html")):
         if page.stem.isdigit() and int(page.stem) == int(num):
             return "/" + page.relative_to(public).as_posix()
@@ -264,7 +264,7 @@ def _repo_slug(ctx, name: str) -> str | None:
 
 def css(ctx) -> str:
     # The first hook the package calls: only a ConfigError / PluginError raised here becomes `error:` before
-    # public/ is touched. Surface config errors and a totally unreadable list here
+    # public/ is touched. So surface config errors here, and the case where no list can be read
     _sessions(ctx)
     return CSS
 
@@ -301,7 +301,7 @@ def _side(rows: list[dict]) -> str:
 
 
 def _page_side() -> str:
-    """Left of a transcript page. A count would change every page on each new session, preventing reuse."""
+    """Left of a transcript page. A count would change every page with each new session and stop reuse."""
     from codeview.layout import side_head
 
     return (
@@ -514,7 +514,7 @@ def build(ctx) -> None:
         if not hit and index.get(r["id"], {}).get("data") == dkey:
             turns_of[r["id"]] = _load_turns(cache, r["id"])
     todo = [r for r, *_, hit in plans if not hit and turns_of.get(r["id"]) is None]
-    # ccreel is launched once per session, so overlap the waiting
+    # ccreel is launched once per session, so run them in parallel
     with ThreadPoolExecutor(max_workers=8) as pool:
         turns_of.update(zip((r["id"] for r in todo), pool.map(lambda r: _turns(opts, r), todo)))
 
@@ -557,7 +557,7 @@ def build(ctx) -> None:
 
 
 def fingerprint(ctx) -> str:
-    """Round the latest update to every_hours buckets. Chatting more within a bucket adds no publish."""
+    """Round the latest update to every_hours buckets. However much you chat within a bucket, it adds no publish."""
     rows = _sessions(ctx)
     if not rows:
         return "sessions none"

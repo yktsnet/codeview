@@ -1,7 +1,7 @@
 """issues: collect open Issues per account.
 
 The account setting decides the source. `issues = "github"` takes each repo's open GitHub Issues;
-otherwise it is what `issues()` of the named plugin returns. No references across accounts.
+otherwise the named plugin's `issues()` returns them. No references are made across accounts.
 """
 
 from __future__ import annotations
@@ -54,7 +54,7 @@ class Issue:
     created: int = 0
     body: str = ""
     comments: list[Comment] = field(default_factory=list)
-    # Whether the body may be emitted with Markdown's raw HTML. False for sources with others' text
+    # Whether raw HTML in the Markdown body may be emitted. False for sources with other people's text
     trusted: bool = False
     # Page of the file holding the source Issue (only for sources that keep a ledger in the repo)
     source: str = ""
@@ -67,12 +67,12 @@ class Issue:
 class Board:
     issues: dict[str, list[Issue]]
     failed: dict[str, list[str]]
-    # (slug, path in repo) -> Issues that name something in it as a target
+    # (slug, path in repo) -> Issues that list it as a target
     by_file: dict[tuple[str, str], list[Issue]]
 
 
 def _gh(owner_repo: str, fields: str, config_dir: Path | None) -> list[dict]:
-    # The zsh `gh` function reassigns the config dir by cwd, so call the binary directly and fix it here
+    # The zsh `gh` function picks the config dir by cwd, so call the binary directly and set it here
     env = dict(os.environ)
     if config_dir is not None:
         env["GH_CONFIG_DIR"] = str(config_dir)

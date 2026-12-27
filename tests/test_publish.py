@@ -114,7 +114,8 @@ def test_publish_checks_account_at_its_interval(site, tmp_path):
     second = git(remote, "rev-parse", "deploy")
     assert second != first
 
-    # Once the interval elapses, that account's commit publishes. Checked early by the start-time drift
+    # Once the interval elapses, that account's commit publishes. The check comes early
+    # to allow for start-time drift
     commit(site.home / "work" / "beta", {"more.py": "m = 1\n"})
     path = _state(site, tmp_path)
     state = json.loads(path.read_text())

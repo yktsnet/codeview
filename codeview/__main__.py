@@ -1,4 +1,4 @@
-"""codeview commands. Read codeview.toml in the working directory and write the output there."""
+"""The codeview commands. They read codeview.toml in the working directory and write output there."""
 
 from __future__ import annotations
 

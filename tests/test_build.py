@@ -253,7 +253,7 @@ def test_html_file_page_renders_in_sandboxed_iframe(site):
         [frame] = _frames(page)
         # HTMLParser decodes attribute entities, so it can be compared with the original
         assert frame["srcdoc"] == HTML_DOC + HTML_FIT_SCRIPT, name
-        # The parent grows the iframe by the height sent from inside
+        # The parent grows the iframe to the height sent from inside
         assert "codeviewHeight" in HTML_FIT_SCRIPT and "postMessage" in HTML_FIT_SCRIPT
         assert "addEventListener('message'" in page and "codeviewHeight" in page.split("</iframe>", 1)[1]
         tokens = frame["sandbox"].split()
@@ -344,7 +344,7 @@ def test_dir_only_chains_collapse_into_one_row(site):
     )
     public, _ = site.build()
     top = (public / "alpha" / "index.html").read_text()
-    # a is a chain of single directories, so it is one row down to where the files are
+    # a is a chain of single directories, so one row covers it down to where the files are
     assert (
         '<a class="item dir" href="a/b/c/index.html"><span class="t">a/b/c</span>'
         '<span class="m">1</span></a>'
@@ -580,7 +580,7 @@ def test_markdown_links_point_to_generated_pages(site):
             assert _target(page_path, found[name]) == docs_index
         assert _target(page_path, found["root"]) == guide
         assert _target(page_path, found["top"]) == (out / "index.html").resolve()
-        # Compare after undoing % encoding, and drop the query
+        # % encoding is decoded for matching, and the query is dropped
         assert _target(page_path, found["enc"]) == guide and "?" not in found["enc"]
         # A target without a page is not linked; only the text remains
         text = page_path.read_text()
@@ -588,7 +588,7 @@ def test_markdown_links_point_to_generated_pages(site):
             assert name not in found and name in text
         assert found["ext"] == "https://example.com/"
         assert found["hash"] == "#見出し"
-    # The base is the .md location. A parent file can be named from inside docs/
+    # Paths resolve from the .md file, so docs/ can name a file in its parent
     page_path = out / "docs" / "guide.md.html"
     found = _anchors(page_path)
     assert _target(page_path, found["up"]) == (out / "README.md.html").resolve()
@@ -786,7 +786,7 @@ def test_images_are_copied_and_shown(site):
 def test_incremental_build_copies_images_like_full_build(site, tmp_path):
     alpha = site.home / "own" / "alpha"
     _build_incremental(site)
-    # After a commit adding an image, the path that rebuilds alpha is taken
+    # A commit that adds an image takes the path that rebuilds alpha
     (alpha / "dot.gif").write_bytes(GIF)
     git(alpha, "add", "-A")
     git(alpha, "commit", "-qm", "image")

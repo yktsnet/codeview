@@ -1,4 +1,4 @@
-"""layout — HTML layout templates and sidebar components."""
+"""layout: HTML layout templates and sidebar components."""
 
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ _LINK_ATTR = re.compile(r'(\s(?:href|src)=")(/[^"]*)"')
 def relativize(doc: str, path: str) -> str:
     """Make `href` / `src` in tags that start with `/` relative to the page at `path`.
 
-    `path` is that page's own in-site path. A target ending in `/` is a directory, so write it out to
-    `index.html` (file:// cannot open a directory). A leading `//` is an external URL.
+    `path` is that page's own in-site path. A target ending in `/` is a directory, so append
+    `index.html` (file:// cannot open a directory). A target starting with `//` is an external URL.
     Escaped code (`&lt;a href=...`) does not start with `<`, so it is not rewritten.
     """
     here = posixpath.dirname(path)
@@ -198,7 +198,7 @@ FILE_SCRIPT = r"""
     if (text !== null) copy(text, 'Copied file');
   };
 
-  // replaceState does not move :target, so with JS use .hit
+  // replaceState does not move :target, so use .hit when JS is available
   document.body.classList.add('lnjs');
   function mark(n) {
     document.querySelectorAll('.hl .hit').forEach((e) => e.classList.remove('hit'));
@@ -222,7 +222,7 @@ FILE_SCRIPT = r"""
     if (mark(n)) history.replaceState(null, '', '#ln-' + n);
   });
 
-  // Grow iframes to their content height so there is one outer scroll. Until it arrives, CSS 80vh
+  // Grow iframes to their content height so there is one outer scroll. Until it arrives, CSS 80vh applies
   const frames = [...document.querySelectorAll('iframe.htmlview')];
   if (frames.length) {
     const CAP = 50000;
@@ -231,8 +231,8 @@ FILE_SCRIPT = r"""
       const f = frames.find((x) => x.contentWindow === ev.source);
       const h = ev.data && ev.data.codeviewHeight;
       if (!f || typeof h !== 'number' || !isFinite(h) || h <= 0) return;
-      // Content of 100vh plus margin grows by the same amount on each resize. Stop if the same
-      // growth repeats
+      // Content sized 100vh plus a margin grows by the same amount after every resize, so stop when
+      // the same growth keeps repeating
       const s = state.get(f) || { cur: f.offsetHeight, step: 0, same: 0, frozen: false };
       if (s.frozen) return;
       const step = h - s.cur;
@@ -278,7 +278,7 @@ def listing(
     children: list[tuple[str, str, int]],
     current: str | None = None,
 ) -> str:
-    """children is (display name, kind, count or size). `/` in a name is a collapsed directory chain."""
+    """children is (display name, kind, count or size). `/` in a name marks a collapsed directory chain."""
     rows = []
     base = f"/{slug}/" + (f"{parent}/" if parent else "")
     for child, kind, size in sorted(
@@ -339,10 +339,10 @@ def build_index(
     side_extra: str = "",
     built: int = 0,
 ) -> None:
-    """Top page. homes is the right-side HTML returned by plugins. Without it, only the guidance text.
+    """Top page. homes is the right-side HTML returned by plugins. Without any, only the guide text.
 
-    built is the build time in epoch seconds, shown top left. On every page it would change all
-    pages each time, so top only.
+    built is the build time in epoch seconds, shown top left. Only the top page has it: on every
+    page, it would change all pages on each build.
     """
     from .style import write
     side = index_side(counts, board, side_extra, built)
@@ -383,7 +383,7 @@ _SCRIPT = re.compile(r"<script\b.*?</script>", re.S)
 TIME_SCRIPT = r"""
 <script>
 (() => {
-  // Relative times date from build time, so restate them as of when the page is opened
+  // Relative times are computed at build time, so recompute them when the page is opened
   const ago = (ts) => {
     const d = Date.now() / 1000 - ts;
     if (d < 60) return 'just now';
@@ -424,7 +424,7 @@ def _time(ts: int, now: float) -> str:
 
 
 def _stamp(ts: int) -> str:
-    """Date independent of the build-time clock. With JavaScript, TIME_SCRIPT restates it as
+    """Date independent of the build-time clock. With JavaScript, TIME_SCRIPT rewrites it as a
     relative time."""
     if not ts:
         return ""
@@ -461,7 +461,7 @@ def _issue_dir(issue) -> str:
 
 
 def issues_side(board, account: str, repo_dir: str | None = None, current=None) -> str:
-    """Left of the Issue screen: account switch, then repos, then the Issues of the selected repo."""
+    """Left pane of the Issue screen: account switch, then repos, then the Issues of the selected repo."""
     esc = html.escape
     tabs = "".join(
         f'<a{" class=on" if a == account else ""} href="/issues/{a}/">{a}</a>'
