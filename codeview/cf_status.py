@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"preview      {source_config.get('preview_deployment_setting')}")
     print(f"subdomain    {project.get('subdomain')}")
 
-    # Adding a custom domain can succeed while it is not served until validation passes. Check status
+    # A custom domain can be added but is not served until validation passes. Only the status shows this
     domains = api(token, f"{acc}/pages/projects/{project_name}/domains").get("result") or []
     print(f"\ndomains      {len(domains)}")
     for d in domains:
