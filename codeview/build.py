@@ -1,6 +1,6 @@
 """Convert a set of local git repositories into a static HTML code browser.
 
-The output goes to the env var `CODEVIEW_OUT`, or else the working directory: public/ and functions/.
+Writes public/ and functions/ under `CODEVIEW_OUT` (env var), or else under the working directory.
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ from codeview.repo import (
 )
 from codeview.style import MIDDLEWARE, build_style, write
 
-# As on GitHub, render the directory's README below the listing. Markdown is preferred
+# As on GitHub, render the directory's README below the listing, preferring Markdown
 README_ORDER = (".md", ".markdown", "", ".txt", ".rst")
 MERMAID_HREF = "/mermaid.js"
 
@@ -180,7 +180,7 @@ def build_repo(
                 dir_files[full] = dir_files.get(full, 0) + 1
 
     def children_of(parent):
-        """(display name, kind, count or size). A chain of single-directory contents becomes one row."""
+        """(display name, kind, count or size). Directories that only hold one directory share a row."""
         prefix = f"{parent}/" if parent else ""
         rows = []
         for c, (k, s) in tree.get(parent, {}).items():
@@ -357,7 +357,7 @@ def build_repo(
     return len(entries)
 
 
-# Incremental build record. It sits directly under the output, outside public/ (not published)
+# Record for incremental builds. Kept in the output directory, outside public/, so it is not published
 STATE_NAME = ".codeview-build.json"
 
 
@@ -367,8 +367,7 @@ def _digest(obj) -> str:
 
 
 def _code_digest() -> str:
-    """Hash of the package source and bundled files. The version stays put during development, so
-    hash contents."""
+    """Hash the package's files, because the version number doesn't change during development."""
     root = Path(__file__).resolve().parent
     h = hashlib.sha256()
     for path in sorted(root.rglob("*")):
@@ -458,8 +457,8 @@ def main(argv: list[str] | None = None) -> None:
         "github": _github_digest(github),
         "board": _issues_digest(i for rows in board.issues.values() for i in rows),
         "failed": board.failed,
-        # Plugin pages are written apart from repo pages, but an unchanged run is skipped whole, so
-        # check plugins here too
+        # Plugin pages are written on every run, apart from repo pages, but a run with no changes is
+        # skipped entirely, so plugin changes count here too
         "plugins": plugins.fingerprint(ctx),
         "repos": {},
     }
@@ -470,7 +469,7 @@ def main(argv: list[str] | None = None) -> None:
     for group, repo, slug in slugged:
         state["repos"][slug] = {
             "head": head(repo),
-            # File pages show where the repo lives
+            # File pages show the repo's path on disk
             "path": str(repo),
             "account": account_of(group, repo),
             "issues": _digest(sorted(by_slug.get(slug, ()))),

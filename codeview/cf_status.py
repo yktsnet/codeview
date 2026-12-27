@@ -3,7 +3,7 @@
     codeview cf-status [--project NAME]
 
 With no deployments at all, the GitHub App most likely cannot see the target repo
-(if pushes to the publish branch happen but nothing reacts, this is almost always it).
+(if the publish branch gets pushes but nothing happens, this is almost always why).
 """
 
 from __future__ import annotations
@@ -43,11 +43,11 @@ def main(argv: list[str] | None = None) -> int:
         f"source       {source.get('type')} {source_config.get('owner')}/{source_config.get('repo_name')}"
     )
     print(f"deployments  enabled={source_config.get('deployments_enabled')}")
-    # main has no public/, so with preview enabled every push piles up a failure
+    # main has no public/, so with preview enabled every push adds a failed build
     print(f"preview      {source_config.get('preview_deployment_setting')}")
     print(f"subdomain    {project.get('subdomain')}")
 
-    # A custom domain can be added but is not served until validation passes. Only status shows this
+    # Adding a custom domain can succeed while it is not served until validation passes. Check status
     domains = api(token, f"{acc}/pages/projects/{project_name}/domains").get("result") or []
     print(f"\ndomains      {len(domains)}")
     for d in domains:

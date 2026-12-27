@@ -1,6 +1,6 @@
 """build, then push to the publish branch.
 
-The published repo is the one holding the config file; output goes to public/ and functions/ under it.
+The publishing repo is the one holding the config file; output goes to public/ and functions/ under it.
 
 The publish branch is recreated every time as a single parentless commit. The output is HTML for all
 repos and nearly every file changes each time, so keeping history would bloat the repo without limit.
@@ -29,8 +29,8 @@ ASSETS = ("public", "functions")
 
 _cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
 STATE = _cache / "codeview" / "publish-state"
-# Scheduled runs start seconds to tens of seconds off. Subtract that so an on-time run is not
-# skipped a full cycle
+# Scheduled runs start seconds to tens of seconds off. Subtract that so a run due right at the
+# interval does not slip a whole cycle
 SLACK = 300
 
 
@@ -69,7 +69,7 @@ def _git(*args: str, env: dict | None = None) -> str:
 def _tree_of_assets() -> str:
     with tempfile.TemporaryDirectory() as tmp:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
-        # The output is ignored on work branches. Put it on the publish branch
+        # Work branches ignore the output, so force-add it for the publish branch
         _git("add", "--force", "--", *ASSETS, env=env)
         return _git("write-tree", env=env)
 
@@ -92,12 +92,13 @@ def _head(path: Path) -> str:
 
 def _fingerprint(ctx: plugins.Context) -> dict:
     """Publish hash. `accounts` is the HEADs of each account's scanned repos; `global` is the rest
-    (plugin lines, the published repo's HEAD, the package version).
+    (plugin lines, the publishing repo's HEAD, the package version).
 
-    GitHub Issues are ignored: Issue-only activity does not publish, and appears at the next
-    commit-driven one.
-    Uncommitted changes in the published repo are not hashed either: scheduled runs pick up only committed
-    state, so local experiments are not published. Manual publish ignores the hash, so use it to check.
+    GitHub Issues are ignored: Issue-only activity does not publish, and shows up with the next
+    publish that a commit triggers.
+    Uncommitted changes in the publishing repo are not hashed either: scheduled runs pick up only
+    committed state, so local experiments are not published. A manual publish ignores the hash, so
+    use that to check them.
     """
     accounts: dict[str, list[str]] = {}
     for group, path in repos():
@@ -118,14 +119,17 @@ def _load_state() -> dict | None:
         state = json.loads(STATE.read_text())
     except (OSError, ValueError):
         return None
-    # The old format stored only the hash; treat it as no state and publish once again
+    # The old format stored only the hash; treat it as no state and publish once more
     if not isinstance(state, dict) or not isinstance(state.get("accounts"), dict):
         return None
     return state
 
 
 def _due(prev: dict, now: int) -> set[str]:
-    """Accounts from the previous state to check now. Those within `check_every_hours` are skipped."""
+    """Accounts from the previous state to check now.
+
+    Those whose `check_every_hours` has not elapsed are skipped.
+    """
     every = {a.name: a.check_every_hours for a in config.load().accounts}
     due = set()
     for name, entry in prev["accounts"].items():
@@ -153,15 +157,15 @@ def _save(state: dict) -> None:
 def publish(remote: str, branch: str, dry_run: bool, if_changed: bool) -> int:
     ctx = plugins.context()
     plugins.before_publish(ctx)
-    # Take it before the build. Source changes during generation going to the next run is safer than
-    # losing them
+    # Take it before the build: it is safer for changes made during the build to go out on the next
+    # run than to be missed
     fingerprint = _fingerprint(ctx)
     now = int(time.time())
     prev = _load_state() if if_changed else None
     if prev is not None:
         due = _due(prev, now)
         if not _changed(prev, fingerprint, due):
-            # Advance only the check time. Keep the last published digest so unseen changes are not lost
+            # Advance only the check time. Keep the last published digest so unseen changes are not missed
             for name in due:
                 prev["accounts"][name]["checked"] = now
             _save(prev)

@@ -1,4 +1,4 @@
-"""repo — Git repository scanning and blob extraction."""
+"""repo: Git repository scanning and blob extraction."""
 
 from __future__ import annotations
 
@@ -170,7 +170,7 @@ def owner_repo(repo: Path) -> str:
 
 
 def account_of(group: str, repo: Path) -> str | None:
-    """Name of the account whose Issue ledger applies. The remote host decides, else the location group.
+    """Name of the account that holds the repo's Issues, chosen by remote host, else by its group.
 
     None if neither matches (excluded from Issue collection).
     """

@@ -1,6 +1,6 @@
 """plugins: load the plugin modules listed in `[plugins] modules` and call them through fixed hooks.
 
-A plugin is a Python module with only the functions it needs. Missing ones are not called.
+A plugin is a Python module that defines whichever of these functions it needs. Missing ones are not called.
 
     css(ctx) -> str              appended to the package CSS
     side(ctx) -> str             block inserted at the top of the top page's left menu

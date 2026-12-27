@@ -1,4 +1,4 @@
-"""style — CSS styles and Cloudflare middleware assets."""
+"""style: CSS styles and Cloudflare middleware assets."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ a { color: inherit; text-decoration: none; }
 .empty { color: var(--faint); font-size: .85rem; padding: 3rem 1rem; text-align: center; }
 
 /* ---------- sidebar ---------- */
-/* The header is a fixed frame outside; sticky is used only for group headings inside the list */
+/* The header is a fixed frame outside the list; inside it, only group headings are sticky */
 #side {
   flex: 0 0 var(--side); width: var(--side);
   height: 100vh; position: sticky; top: 0;
@@ -80,7 +80,7 @@ a { color: inherit; text-decoration: none; }
   color: var(--accent);
   border-bottom: 1px solid var(--line);
 }
-/* Tight rows make the eye slip, so keep about 36px per row, like the GitHub tree */
+/* Cramped rows are hard to scan, so keep about 36px per row, like the GitHub tree */
 .item {
   display: flex; align-items: center; gap: .55rem; min-height: 36px;
   padding: .45rem .9rem;
@@ -93,7 +93,7 @@ a { color: inherit; text-decoration: none; }
 .item .m { flex: none; color: var(--faint); font-size: .72rem; font-variant-numeric: tabular-nums; }
 /* Tell directories from files by symbol (icon images would add requests) */
 .item::before { content: ""; flex: none; width: 15px; height: 12px; }
-/* Directories are bold in the accent color, files normal. Separate levels by color, not only shape */
+/* Directories are bold in the accent color, files normal. Color, not only shape, separates the levels */
 .item.dir { color: var(--fg); font-weight: 600; }
 .item.dir .m { color: var(--mute); }
 .item.dir:hover { color: #fff; }
@@ -115,7 +115,7 @@ a { color: inherit; text-decoration: none; }
 
 /* ---------- content ---------- */
 #main { flex: 1; min-width: 0; padding: 1.3rem 1.6rem 6rem; }
-/* On wide screens, cap width per kind and center so content does not stretch to the edges */
+/* On wide screens, cap width per page type and center so content does not stretch to the edges */
 .wrap { margin: 0 auto; }
 .wrap.w-md { max-width: 900px; }
 .wrap.w-issue { max-width: 1000px; }
@@ -213,7 +213,8 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 .nowrap .hl pre > span.hit { min-width: calc(100% + 2rem); }
 
 /* ---------- html ---------- */
-/* FILE_SCRIPT grows the frame to the height reported from inside. Without JS or until then, fixed viewport height */
+/* FILE_SCRIPT grows the frame to the height reported from inside. Without JS or until then,
+   it has a fixed viewport height and scrolls inside */
 .htmlview {
   display: block; width: 100%; height: 80vh; margin: 1em 0;
   border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff;
@@ -276,7 +277,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 }
 .markdown-body blockquote p { margin: 0.4em 0; }
 /* A table wider than the body shifts the whole page. Scroll only the table box sideways.
-   block shrinks to content width, so fit content with max-content and cap at the body width */
+   With display: block, size it to the content with max-content and cap it at the body width */
 .markdown-body table {
   display: block;
   width: max-content;
@@ -335,7 +336,7 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
 /* mermaid measures text in a temporary div inside the diagram box. On narrow screens it measures at that
    width and axis titles overlap ticks, so make it measure at the drawn size (default 700px) */
 .mermaid > div[id^="d"] { width: 700px; }
-/* Use equal or higher specificity so .markdown-body pre background does not win */
+/* Match the specificity of .markdown-body pre or higher so its background does not win */
 .markdown-body pre.mermaid { background: #151617; border-color: var(--line-soft); }
 .mermaid .node rect,
 .mermaid .node polygon,
@@ -472,10 +473,10 @@ body:not(.lnjs) .hl pre > span[id^="ln-"]:target,
   /* For a directory with a README, show it below the listing, as on GitHub */
   body.readme #main { border-top: 1px solid var(--line); }
   /* The top page should show the summary, so place main above the menu (#list).
-     The title row stays first: collapse #side and order the three as siblings */
+     Keep the title row first: dissolve #side and order all three as siblings */
   body.home { display: flex; flex-direction: column; }
   body.home #side { display: contents; }
-  /* #side's background is gone and it sits on the body's, so match the heading color too */
+  /* #side loses its background and sits on the body's, so give the headings that color too */
   body.home #side-head, body.home .dhead { background: var(--bg); }
   body.home #side-head { order: 0; }
   body.home #main { order: 1; padding-bottom: 1rem; }

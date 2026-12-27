@@ -1,5 +1,5 @@
 {
-  description = "Turn local git repositories and GitHub Issues into a static code browser that only you read";
+  description = "Turn local git repositories and GitHub Issues into a static code browser that only you can read";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

@@ -1,4 +1,4 @@
-"""Check a plugin placed next to the config, and the number of accounts and source settings."""
+"""Check a plugin placed next to the config, and the settings for account count and Issue source."""
 
 from __future__ import annotations
 

@@ -108,8 +108,8 @@ def ccreel(site, tmp_path: Path) -> Path:
 
 
 def _use_sessions(site, extra: str = "") -> None:
-    """Put the example plugin and Issue source next to the config, as the source of the account
-    holding alpha."""
+    """Put the example plugin and an Issue source next to the config, and make the latter the source
+    for the account that holds alpha."""
     shutil.copy(EXAMPLE, site.config.parent / "sessions.py")
     (site.config.parent / "issuesrc.py").write_text(SOURCE)
     site.write_config(
@@ -397,7 +397,7 @@ def test_issue_link_follows_issue_state(site, ccreel):
     _use_sessions(site)
     site.build()
     _shows(ccreel)
-    # Once Issue 01 closes its page disappears, so drop the link instead of reusing. Sessions are
+    # Once Issue 01 is closed its page disappears, so drop the link instead of reusing. Sessions are
     # unchanged, so no ccreel call
     (site.config.parent / "closed").write_text("")
     public, _ = site.build()
@@ -414,7 +414,7 @@ def test_rebuilt_page_reuses_cached_show(site, ccreel):
     public, _ = site.build()
     first = (public / "sessions" / f"{_first()}.html").read_text()
     _shows(ccreel)
-    # As when package or plugin code changes, only the page keys no longer match
+    # As after a package or plugin code change, only the page keys stop matching
     index_path = _cache(site) / "index.json"
     index = json.loads(index_path.read_text())
     for entry in index.values():

@@ -2,8 +2,8 @@ version: 2
 updates:
   - package-ecosystem: "pip"
     directory: "/"
-    # Keep the build-system lower bound at the setuptools of the flake's nixpkgs. Raising it breaks
-    # nix build
+    # Keep the build-system lower bound at the setuptools version in the flake's nixpkgs. Raising it
+    # breaks nix build
     ignore:
       - dependency-name: "setuptools"
     schedule:

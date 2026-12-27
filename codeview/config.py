@@ -1,7 +1,7 @@
 """config: read scan targets, accounts and publish destination from a config file (TOML).
 
 The location is the env var `CODEVIEW_CONFIG`, or else `codeview.toml` in the working directory.
-An unreadable or malformed file stops with `ConfigError`. Never continue with defaults.
+An unreadable or malformed file raises `ConfigError`. Never continue with defaults.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ class ConfigError(Exception):
 @dataclass(frozen=True)
 class Root:
     group: str
-    # `path` is a single repo itself, `children` is every git repo directly below
+    # `path` is one repo; `children` is every git repo directly below it
     path: Path | None = None
     children: Path | None = None
 
