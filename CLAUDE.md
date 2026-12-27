@@ -1,9 +1,5 @@
 # codeview
 
-@context/conventions.md
-@context/structure.md
-@context/domain.md
-
 ## Phase
 
 Issue-driven phase.
@@ -19,6 +15,36 @@ codeview serve                # serve public/ locally (Functions do not run)
 ```
 
 `codeview publish` (force push to the publish branch) and `codeview cf-setup` (creates Cloudflare resources) have external side effects, so Agents do not run them.
+
+## Concepts and boundaries
+
+- **The package and the user's repo**: the package (this repo) holds only the generator. Config, plugins, output and the publish branch live in a separate repo owned by the user (the published repo). Do not put user-specific values or output in the package
+- **Roots (`[[roots]]`) and groups**: the unit of which repos are read. `path` is one repo, `children` is every git repo directly below. The group name is used for page headings and for assignment to accounts
+- **Accounts (`[[accounts]]`)**: the unit that separates Issue import and display. One or two. A repo belongs to an account by its remote host or group. No Issue references across accounts. GitHub import can use a separate `gh_config_dir` per account
+- **Issue sources**: the standard one is GitHub (open Issues). `none` disables it. Otherwise the plugin's `issues()` returns them. GitHub bodies are treated as other people's text; only a plugin source can set `trusted`
+- **Plugins**: Python modules kept outside the package. The package only calls fixed hooks and knows nothing of a plugin's internals
+- **Output and publishing**: `public/` and `functions/` contain the code of all repos. They are not for publishing openly; serve them only behind Cloudflare Access. `*.pages.dev` is blocked by `_middleware.js`
+
+## Data flow
+
+1. `config.load()` reads `CODEVIEW_CONFIG` or `codeview.toml` in the working directory
+2. `plugins.context()` lists repos from `[[roots]]` and assigns slugs (`group/name` only when repo names collide)
+3. `issues.collect()` gathers Issues per account and builds an index from files to Issues
+4. `build.build_repo()` turns each repo's HEAD files into pages
+5. `layout.build_index()` and `issues_pages()` write the top and Issue pages, and plugins' `build()` adds their own pages
+6. `publish` takes a hash (HEADs of scanned repos per account, HEAD of the config repo, package version, plugins' `fingerprint()`), puts `public/` and `functions/` on a temporary index and force pushes to the publish branch. Cloudflare Pages serves that branch
+
+## Conventions
+
+- Keep the dependencies to `pygments` and `markdown` only. HTTP uses `urllib`; the external commands `git` and `gh` are called via `subprocess`
+- Stop on config errors with `config.ConfigError` and on plugin load failures with `plugins.PluginError`. Do not continue with defaults. Treat unknown keys as errors too
+- `ConfigError` / `PluginError` messages are written in English to be shown to the user as is
+- `config.load()` and `plugins.load()` cache within the process. Tests call the generator in a separate process per case
+- Each command has `main(argv) -> int` and gets a one-line description in `COMMANDS` of `codeview/__main__.py`
+- The plugin hooks (the functions in the `plugins.py` docstring) are public API. Changing names or arguments breaks users' plugins
+- Generated pages are static HTML readable without JavaScript. CSS is a single sheet in `style.py`, with a hash of its content in the file name
+- GitHub Issue bodies contain other people's text, so do not emit raw HTML (`Issue.trusted = False`)
+- The publish branch is recreated every time as a single parentless commit. Do not touch the working tree or index
 
 ## 検証手段
 
