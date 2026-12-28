@@ -78,8 +78,8 @@ def _repo_scan_site(site, extra=REPO_SCAN):
     site.write_config(site.config.read_text() + extra)
 
 
-# Guarantee: The skip_exts and exclude_prefixes written in [scan.repos."<slug>"] apply only to the repo of that slug, in addition to the global [scan] values.
-# Guarantee: Files excluded per repo, like files excluded globally, are not Markdown link targets (they are not linked and only the text remains).
+# Guarantee: skip_exts and exclude_prefixes in [scan.repos."<slug>"] add to the global [scan] values, for that repo only.
+# Guarantee: As with global exclusions, Markdown links to files excluded per repo are not turned into links; only the text remains.
 def test_repo_scan_adds_to_global_for_that_repo_only(site):
     _repo_scan_site(site)
     public, _ = site.build()
@@ -131,7 +131,7 @@ def test_repo_scan_must_be_a_table_per_repo(site):
     assert not public.exists()
 
 
-# Guarantee: Writing in [scan.repos] a slug that is not among the scan targets does not stop build, and the slug is printed to standard error.
+# Guarantee: A slug in [scan.repos] that is not among the scan targets does not stop build; it is printed to standard error.
 def test_repo_scan_unknown_slug_warns_and_continues(site):
     site.write_config(site.config.read_text() + '\n[scan.repos."gone"]\nskip_exts = [".py"]\n')
     public, proc = site.build()
@@ -294,7 +294,7 @@ def _head_of(page):
 
 # Guarantee: A file page header shows, after "line count · size", the date and time of the last commit that touched the file.
 # Guarantee: The date written statically in a file page header does not depend on the current time at generation.
-# Guarantee: The date and time in a file page header has epoch seconds in the data-ts of <time>, and with JavaScript it is rewritten to a relative time.
+# Guarantee: The date in a file page header is a <time> with epoch seconds in data-ts, and JavaScript rewrites it to a relative time.
 # Guarantee: The left list and directory pages show no dates.
 def test_file_header_shows_last_modified_not_in_listing(site):
     alpha = site.home / "own" / "alpha"
@@ -844,7 +844,7 @@ def test_incremental_build_skips_when_nothing_changed(site):
 
 
 # Guarantee: build --incremental rebuilds only the repos whose inputs changed since the previous --incremental.
-# Guarantee: build --incremental, when another repo that Markdown points to by GitHub URL changes, also rebuilds the repo that points to it.
+# Guarantee: When a repo changes, build --incremental also rebuilds the repos whose Markdown links to it by GitHub URL.
 # Guarantee: The output of build --incremental is the same as that of a rebuild without it.
 # Guarantee: build --incremental leaves no pages of removed repos.
 def test_incremental_build_matches_full_build(site, tmp_path):
@@ -872,7 +872,7 @@ def test_incremental_build_matches_full_build(site, tmp_path):
 
 # Guarantee: The top left of the top page shows the generation time as built <time data-ts>.
 # Guarantee: The generation time takes the value of CODEVIEW_BUILT_AT when it is set.
-# Guarantee: The text of the generation time readable without JavaScript is YYYY-MM-DD HH:MM, and with JavaScript it is rewritten to a relative time.
+# Guarantee: Without JavaScript the generation time reads YYYY-MM-DD HH:MM; JavaScript rewrites it to a relative time.
 # Guarantee: The generation time is not shown on pages other than the top page.
 def test_index_shows_build_time_only_on_top(site):
     public, _ = site.build()

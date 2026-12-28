@@ -16,12 +16,12 @@ Behavior not listed here is not a promise and may change without notice.
 | Directories listed in skip_dirs are not scanned. | `test_scans_children_and_skips` |
 | A directory whose .git is a file (a worktree) is not scanned. | `test_scans_children_and_skips` |
 | A path root scans only that one repo. | `test_scans_single_repo_path` |
-| The skip_exts and exclude_prefixes written in [scan.repos."<slug>"] apply only to the repo of that slug, in addition to the global [scan] values. | `test_repo_scan_adds_to_global_for_that_repo_only` |
-| Files excluded per repo, like files excluded globally, are not Markdown link targets (they are not linked and only the text remains). | `test_repo_scan_adds_to_global_for_that_repo_only` |
+| skip_exts and exclude_prefixes in [scan.repos."<slug>"] add to the global [scan] values, for that repo only. | `test_repo_scan_adds_to_global_for_that_repo_only` |
+| As with global exclusions, Markdown links to files excluded per repo are not turned into links; only the text remains. | `test_repo_scan_adds_to_global_for_that_repo_only` |
 | A GitHub URL pointing to a file excluded per repo stays an external URL. | `test_repo_scan_excluded_file_is_not_a_github_link_target` |
 | If [scan.repos."<slug>"] has a key other than skip_exts and exclude_prefixes, codeview prints error:, exits non-zero, and does not create public/. | `test_repo_scan_unknown_key_stops_before_build` |
 | If a per-slug value of [scan.repos] is not a table, codeview prints error:, exits non-zero, and does not create public/. | `test_repo_scan_must_be_a_table_per_repo` |
-| Writing in [scan.repos] a slug that is not among the scan targets does not stop build, and the slug is printed to standard error. | `test_repo_scan_unknown_slug_warns_and_continues` |
+| A slug in [scan.repos] that is not among the scan targets does not stop build; it is printed to standard error. | `test_repo_scan_unknown_slug_warns_and_continues` |
 | build --incremental rebuilds a repo whose per-repo settings ([scan.repos]) changed. | `test_repo_scan_change_rebuilds_incrementally` |
 | The output of build --incremental is the same as that of a rebuild without it. | `test_repo_scan_change_rebuilds_incrementally` |
 | The page of a directory that has a README renders the README below the listing. | `test_readme_on_directory_page` |
@@ -44,7 +44,7 @@ Behavior not listed here is not a promise and may change without notice.
 | The file page of a binary .html or .htm file shows no iframe and shows Binary. | `test_html_file_page_renders_in_sandboxed_iframe` |
 | A file page header shows, after "line count · size", the date and time of the last commit that touched the file. | `test_file_header_shows_last_modified_not_in_listing` |
 | The date written statically in a file page header does not depend on the current time at generation. | `test_file_header_shows_last_modified_not_in_listing` |
-| The date and time in a file page header has epoch seconds in the data-ts of <time>, and with JavaScript it is rewritten to a relative time. | `test_file_header_shows_last_modified_not_in_listing` |
+| The date in a file page header is a <time> with epoch seconds in data-ts, and JavaScript rewrites it to a relative time. | `test_file_header_shows_last_modified_not_in_listing` |
 | The left list and directory pages show no dates. | `test_file_header_shows_last_modified_not_in_listing` |
 | In the left list, a directory whose only content is one directory is joined with that child directory into a single a/b/c row. | `test_dir_only_chains_collapse_into_one_row` |
 | A chain of directories in the left list stops where the content is no longer just one directory. | `test_dir_only_chains_collapse_into_one_row` |
@@ -91,12 +91,12 @@ Behavior not listed here is not a promise and may change without notice.
 | The record of build --incremental is kept outside public/. | `test_incremental_build_skips_when_nothing_changed` |
 | build --incremental ends without writing anything when none of the repos, Issues, and extension fingerprint() changed. | `test_incremental_build_skips_when_nothing_changed` |
 | build --incremental rebuilds only the repos whose inputs changed since the previous --incremental. | `test_incremental_build_matches_full_build` |
-| build --incremental, when another repo that Markdown points to by GitHub URL changes, also rebuilds the repo that points to it. | `test_incremental_build_matches_full_build` |
+| When a repo changes, build --incremental also rebuilds the repos whose Markdown links to it by GitHub URL. | `test_incremental_build_matches_full_build` |
 | The output of build --incremental is the same as that of a rebuild without it. | `test_incremental_build_matches_full_build` |
 | build --incremental leaves no pages of removed repos. | `test_incremental_build_matches_full_build` |
 | The top left of the top page shows the generation time as built <time data-ts>. | `test_index_shows_build_time_only_on_top` |
 | The generation time takes the value of CODEVIEW_BUILT_AT when it is set. | `test_index_shows_build_time_only_on_top` |
-| The text of the generation time readable without JavaScript is YYYY-MM-DD HH:MM, and with JavaScript it is rewritten to a relative time. | `test_index_shows_build_time_only_on_top` |
+| Without JavaScript the generation time reads YYYY-MM-DD HH:MM; JavaScript rewrites it to a relative time. | `test_index_shows_build_time_only_on_top` |
 | The generation time is not shown on pages other than the top page. | `test_index_shows_build_time_only_on_top` |
 | The generation time is not derived from SOURCE_DATE_EPOCH. | `test_build_time_ignores_source_date_epoch` |
 | build --incremental reuses repo pages when only an extension's fingerprint() changed. | `test_incremental_build_follows_plugin_fingerprint` |
@@ -130,9 +130,9 @@ Behavior not listed here is not a promise and may change without notice.
 | When list fails for every config dir (including when ccreel is missing), codeview build prints error: and the reason for each config dir, exits non-zero, and does not create public/. | `test_build_stops_without_ccreel` |
 | When list fails for every config dir (including when ccreel is missing), codeview build prints error: and the reason for each config dir, exits non-zero, and does not create public/. | `test_build_stops_when_every_list_fails` |
 | If a line of list lacks any of id, repo, title, prompts, started, or updated, it is treated as a failure of list for that config dir. | `test_build_stops_when_a_list_row_lacks_a_field` |
-| When list succeeds with zero entries, the sessions example extension does not stop, and generation ends without writing session pages. | `test_build_with_empty_list_is_not_an_error` |
+| An empty list is not an error: the sessions example extension writes no session pages and generation completes. | `test_build_with_empty_list_is_not_an_error` |
 | When list fails for every config dir, codeview publish --if-changed exits non-zero without pushing. | `test_publish_if_changed_does_not_push_when_list_fails` |
-| If [plugins.sessions] has a key other than ccreel, config_dirs, days, and every_hours, or a type error, codeview prints error: and exits non-zero. | `test_rejects_bad_options` |
+| If [plugins.sessions] has a key other than ccreel, config_dirs, days, and every_hours, or a value of the wrong type, codeview prints error: and exits non-zero. | `test_rejects_bad_options` |
 | The fingerprint() of the sessions example extension rounds the latest update time to every_hours buckets, and does not change on updates within a bucket. | `test_fingerprint_moves_only_across_windows` |
 | The fingerprint() of the sessions example extension rounds the latest update time to every_hours buckets, and does not change on updates within a bucket. | `test_fingerprint_follows_every_hours` |
 | A second generation reuses the page of a session whose content is unchanged without calling show, but reads again a session whose previous show failed. | `test_second_build_reuses_unchanged_pages` |
@@ -178,30 +178,30 @@ Behavior not listed here is not a promise and may change without notice.
 | Among the waits of an Issue returned by an extension, a dependency on an Issue not in the list is not shown. | `test_issue_source_next_to_config` |
 | Unless an extension sets trusted, the HTML in an Issue body is escaped. | `test_issue_source_next_to_config` |
 | The page of a file listed in the targets of an Issue returned by an extension shows a link to that Issue. | `test_issue_source_next_to_config` |
-| Listing in an account's issues a module that is not in [plugins] modules prints error:, exits non-zero, and does not create public/. | `test_issue_source_must_be_listed_plugin` |
+| If an account's issues names a module that is not in [plugins] modules, codeview prints error:, exits non-zero, and does not create public/. | `test_issue_source_must_be_listed_plugin` |
 | If an extension listed in issues has no issues(), codeview prints no issues(), exits non-zero, and does not create public/. | `test_issue_source_needs_issues_function` |
 | With three or more [[accounts]], codeview exits non-zero with an error containing 1 to 2, and does not create public/. | `test_at_most_two_accounts` |
-| Writing gh_config_dir in an account whose issues is not github makes codeview exit non-zero. | `test_gh_config_dir_only_for_github` |
-| build --incremental, when the targets of an Issue returned by an extension change, rebuilds the pages of that repo even if the repo HEAD is the same. | `test_incremental_build_follows_issue_targets` |
+| codeview exits non-zero if an account with gh_config_dir has issues other than github. | `test_gh_config_dir_only_for_github` |
+| When the targets of an Issue returned by an extension change, build --incremental rebuilds the pages of that repo even if its HEAD is the same. | `test_incremental_build_follows_issue_targets` |
 
 ## tests/test_publish.py
 
 | Guarantee | Test |
 |---|---|
-| The change detection of publish judges that there is no change when nothing in the scan targets moved. | `test_fingerprint_stable_without_changes` |
-| The change detection of publish judges that there is a change when a scanned repo has a new commit. | `test_fingerprint_changes_with_head` |
-| The change detection of publish judges that there is no change when only GitHub Issues were updated. | `test_fingerprint_ignores_github_issue_update` |
+| publish detects no change when nothing in the scan targets has moved. | `test_fingerprint_stable_without_changes` |
+| publish detects a change when a scanned repo has a new commit. | `test_fingerprint_changes_with_head` |
+| publish detects no change when only GitHub Issues have been updated. | `test_fingerprint_ignores_github_issue_update` |
 | Taking the hash for the change detection of publish does not query GitHub. | `test_fingerprint_ignores_github_issue_update` |
-| The change detection of publish does not treat uncommitted changes in scanned repos as changes. | `test_fingerprint_ignores_uncommitted` |
+| publish ignores uncommitted changes in scanned repos when it detects changes. | `test_fingerprint_ignores_uncommitted` |
 | publish --dry-run writes public/ and functions/ directly under the repo that holds the config file, and ends without pushing. | `test_publish_writes_into_the_config_repo` |
 | publish pushes the publish branch as a single commit with no parent. | `test_publish_pushes_single_commit_of_assets` |
 | The tree of the commit that publish pushes holds only public/ and functions/. | `test_publish_pushes_single_commit_of_assets` |
 | publish --if-changed ends without pushing when there is no change since the previous publish. | `test_publish_if_changed_skips_without_changes` |
 | publish --if-changed does not push for updates to Issues only. | `test_publish_if_changed_skips_issue_only_change` |
 | publish does not look at changes in repos of an account with check_every_hours until the interval minus 5 minutes has passed since it last looked at that account. | `test_publish_checks_account_at_its_interval` |
-| publish, allowing for startup drift of scheduled runs, looks at an account with check_every_hours once a time 5 minutes shorter than the interval has passed, and publishes if there is a change. | `test_publish_checks_account_at_its_interval` |
+| To allow for start-time drift of scheduled runs, publish checks an account with check_every_hours once the interval minus 5 minutes has passed, and publishes if there is a change. | `test_publish_checks_account_at_its_interval` |
 | publish publishes changes of an account without an interval on the next run. | `test_publish_checks_account_at_its_interval` |
-| publish, allowing for startup drift of scheduled runs, looks at an account with check_every_hours once a time 5 minutes shorter than the interval has passed, and publishes if there is a change. | `test_publish_check_allows_five_minutes_of_startup_drift` |
+| To allow for start-time drift of scheduled runs, publish checks an account with check_every_hours once the interval minus 5 minutes has passed, and publishes if there is a change. | `test_publish_check_allows_five_minutes_of_startup_drift` |
 | publish --if-changed treats a state file in the old format as absent, and publishes. | `test_publish_if_changed_republishes_over_old_state` |
 | check_every_hours accepts only positive integers, and anything else stops as a config error. | `test_check_every_hours_must_be_positive_integer` |
 | publish generates with build --incremental, rebuilds only the repos that changed since the previous publish, and reuses the pages of unchanged repos. | `test_publish_rebuilds_only_changed_repos` |
