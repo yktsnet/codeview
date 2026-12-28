@@ -63,7 +63,7 @@ def test_issue_source_next_to_config(site):
     assert "../issues/me/alpha/1.html" in (public / "alpha" / "main.py.html").read_text()
 
 
-# Guarantee: Listing in an account's issues a module that is not in [plugins] modules prints error:, exits non-zero, and does not create public/.
+# Guarantee: If an account's issues names a module that is not in [plugins] modules, codeview prints error:, exits non-zero, and does not create public/.
 def test_issue_source_must_be_listed_plugin(site):
     site.write_config(
         site.config.read_text().replace('groups = ["own"]\n', 'groups = ["own"]\nissues = "extsrc"\n')
@@ -102,7 +102,7 @@ def test_at_most_two_accounts(site):
     assert not public.exists()
 
 
-# Guarantee: Writing gh_config_dir in an account whose issues is not github makes codeview exit non-zero.
+# Guarantee: codeview exits non-zero if an account with gh_config_dir has issues other than github.
 def test_gh_config_dir_only_for_github(site):
     site.write_config(
         site.config.read_text().replace(
@@ -116,7 +116,7 @@ def test_gh_config_dir_only_for_github(site):
     assert "gh_config_dir" in proc.stderr
 
 
-# Guarantee: build --incremental, when the targets of an Issue returned by an extension change, rebuilds the pages of that repo even if the repo HEAD is the same.
+# Guarantee: When the targets of an Issue returned by an extension change, build --incremental rebuilds the pages of that repo even if its HEAD is the same.
 def test_incremental_build_follows_issue_targets(site):
     # If a plugin Issue's targets change, rebuild that repo's pages even with the same HEAD
     (site.config.parent / "extsrc.py").write_text(SOURCE)

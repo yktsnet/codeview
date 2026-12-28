@@ -284,7 +284,7 @@ def test_build_stops_when_a_list_row_lacks_a_field(site, ccreel, field):
     _assert_build_stops(site, "~/.claude", f"'{field}'")
 
 
-# Guarantee: When list succeeds with zero entries, the sessions example extension does not stop, and generation ends without writing session pages.
+# Guarantee: An empty list is not an error: the sessions example extension writes no session pages and generation completes.
 def test_build_with_empty_list_is_not_an_error(site, ccreel):
     (ccreel / "list.jsonl").write_text("")
     _use_sessions(site)
@@ -305,7 +305,7 @@ def test_publish_if_changed_does_not_push_when_list_fails(site, ccreel, tmp_path
     assert git(remote, "branch", "--list", "deploy") == ""
 
 
-# Guarantee: If [plugins.sessions] has a key other than ccreel, config_dirs, days, and every_hours, or a type error, codeview prints error: and exits non-zero.
+# Guarantee: If [plugins.sessions] has a key other than ccreel, config_dirs, days, and every_hours, or a value of the wrong type, codeview prints error: and exits non-zero.
 @pytest.mark.parametrize(
     "extra, message",
     [

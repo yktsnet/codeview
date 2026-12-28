@@ -10,19 +10,19 @@ import time
 from conftest import commit, gh_row, git
 
 
-# Guarantee: The change detection of publish judges that there is no change when nothing in the scan targets moved.
+# Guarantee: publish detects no change when nothing in the scan targets has moved.
 def test_fingerprint_stable_without_changes(site):
     assert site.fingerprint() == site.fingerprint()
 
 
-# Guarantee: The change detection of publish judges that there is a change when a scanned repo has a new commit.
+# Guarantee: publish detects a change when a scanned repo has a new commit.
 def test_fingerprint_changes_with_head(site):
     before = site.fingerprint()
     commit(site.home / "own" / "alpha", {"new.py": "n = 1\n"})
     assert site.fingerprint() != before
 
 
-# Guarantee: The change detection of publish judges that there is no change when only GitHub Issues were updated.
+# Guarantee: publish detects no change when only GitHub Issues have been updated.
 # Guarantee: Taking the hash for the change detection of publish does not query GitHub.
 def test_fingerprint_ignores_github_issue_update(site):
     before = site.fingerprint()
@@ -32,7 +32,7 @@ def test_fingerprint_ignores_github_issue_update(site):
     assert site.gh_calls() == []
 
 
-# Guarantee: The change detection of publish does not treat uncommitted changes in scanned repos as changes.
+# Guarantee: publish ignores uncommitted changes in scanned repos when it detects changes.
 def test_fingerprint_ignores_uncommitted(site):
     before = site.fingerprint()
     (site.home / "own" / "alpha" / "scratch.py").write_text("s = 1\n")
@@ -89,7 +89,7 @@ def _state(site, tmp_path) -> Path:
 
 
 # Guarantee: publish does not look at changes in repos of an account with check_every_hours until the interval minus 5 minutes has passed since it last looked at that account.
-# Guarantee: publish, allowing for startup drift of scheduled runs, looks at an account with check_every_hours once a time 5 minutes shorter than the interval has passed, and publishes if there is a change.
+# Guarantee: To allow for start-time drift of scheduled runs, publish checks an account with check_every_hours once the interval minus 5 minutes has passed, and publishes if there is a change.
 # Guarantee: publish publishes changes of an account without an interval on the next run.
 def test_publish_checks_account_at_its_interval(site, tmp_path):
     site.write_config(
@@ -126,7 +126,7 @@ def test_publish_checks_account_at_its_interval(site, tmp_path):
     assert git(remote, "rev-parse", "deploy") != second
 
 
-# Guarantee: publish, allowing for startup drift of scheduled runs, looks at an account with check_every_hours once a time 5 minutes shorter than the interval has passed, and publishes if there is a change.
+# Guarantee: To allow for start-time drift of scheduled runs, publish checks an account with check_every_hours once the interval minus 5 minutes has passed, and publishes if there is a change.
 def test_publish_check_allows_five_minutes_of_startup_drift(site, tmp_path):
     site.write_config(
         site.config.read_text().replace(
